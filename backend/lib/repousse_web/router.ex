@@ -25,6 +25,7 @@ defmodule RepousseWeb.Router do
     pipe_through [:api, :authenticated]
 
     # Current user
+    get "/academy/:slug", AcademyController, :show
     get "/me", AccountsController, :me
     put "/me", AccountsController, :update_me
     put "/me/avatar", AccountsController, :update_avatar
@@ -85,6 +86,10 @@ defmodule RepousseWeb.Router do
       get "/impact", ImpactController, :show
       post "/impact/gifts", ImpactController, :create_gift
       post "/impact/hedges", ImpactController, :create_hedge
+      post "/impact/sheet", ImpactController, :import_sheet
+      post "/helloasso/sync", HelloassoController, :sync
+      get "/academy", AcademyController, :index
+      put "/academy/:slug", AcademyController, :update
       resources "/distributions", DistributionController, except: [:new, :edit]
       patch "/distributions/:id/cover_image", DistributionController, :update_cover_image
       post "/distributions/:id/publish", DistributionController, :publish

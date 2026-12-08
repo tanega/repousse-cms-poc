@@ -27,12 +27,23 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   return res;
 }
 
+export interface ImpactCity {
+  city: string;
+  postal_code: string | null;
+  lat: number | null;
+  lng: number | null;
+  quantity: number;
+}
+
 export interface ImpactSummary {
   trees_given: number;
+  sheet_untracked: number;
+  sheet_tracked: number;
   hedge_count: number;
   mean_survival_rate: number | null;
   tree_reports: number;
   estimated_kg: number | null;
+  cities: ImpactCity[];
   note: string;
 }
 
@@ -63,6 +74,29 @@ export interface ImpactPayload {
   data: ImpactSummary;
   hedges: Hedge[];
   gifts: Gift[];
+}
+
+export async function importGiftSheet(file: File): Promise<{ imported: number }> {
+  const token = getHankoToken();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_URL}/api/v1/admin/impact/sheet`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body,
+  });
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null);
+    throw new Error(payload?.error ?? "Échec de l'import");
+  }
+  const payload = await res.json();
+  return payload.data;
+}
+
+export async function syncHelloAsso(): Promise<{ updated: number; payments: number }> {
+  const res = await authedFetch("/api/v1/admin/helloasso/sync", { method: "POST" });
+  const payload = await res.json();
+  return payload.data;
 }
 
 export async function fetchImpact(): Promise<ImpactPayload> {

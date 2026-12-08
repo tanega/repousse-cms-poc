@@ -234,6 +234,13 @@ export const sidebarItems: NavGroup[] = [
         minRole: "admin",
       },
       {
+        id: "admin-academie",
+        title: "Académie",
+        url: "/admin/academie",
+        icon: BookOpen,
+        minRole: "admin",
+      },
+      {
         id: "admin-projets",
         title: "Projets de plantation",
         url: "/admin/projets-plantation",
