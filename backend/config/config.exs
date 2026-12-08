@@ -44,6 +44,14 @@ config :repousse,
 # OPS_NOTIFICATION_EMAIL in the environment when the address changes.
 config :repousse, :ops_notification_email, "desnouvelles.repousse@gmail.com"
 
+# HelloAsso client credentials are set on the server (HELLOASSO_CLIENT_ID,
+# HELLOASSO_CLIENT_SECRET). They are not stored in the repository.
+config :repousse, :helloasso,
+  api_base: "https://api.helloasso.com",
+  org_slug: "repousse",
+  client_id: nil,
+  client_secret: nil
+
 # Configure the endpoint
 config :repousse, RepousseWeb.Endpoint,
   url: [host: "localhost"],

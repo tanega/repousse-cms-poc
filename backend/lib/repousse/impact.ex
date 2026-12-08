@@ -8,27 +8,58 @@ defmodule Repousse.Impact do
   alias Repousse.Accounts
   alias Repousse.Accounts.User
   alias Repousse.Distributions.Reservation
-  alias Repousse.Impact.{Hedge, ProjectPlanting, TreeReport}
+  alias Repousse.Impact.{GivenTree, Hedge, ProjectPlanting, TreeReport}
   alias Repousse.Projects
   alias Repousse.Repo
 
   def summary do
-    trees = Repo.aggregate(ProjectPlanting, :sum, :quantity) || 0
+    recorded = count_sum(ProjectPlanting)
+    sheet = count_sum(GivenTree)
+    untracked = count_sum(GivenTree, false)
+    tracked = count_sum(GivenTree, true)
     hedge_count = Repo.aggregate(Hedge, :count, :id)
 
     survival =
       Repo.one(from h in Hedge, where: not is_nil(h.survival_rate), select: avg(h.survival_rate))
 
     %{
-      trees_given: trees,
+      trees_given: recorded + sheet,
+      sheet_untracked: untracked,
+      sheet_tracked: tracked,
       hedge_count: hedge_count,
       mean_survival_rate: round_avg(survival),
       tree_reports: Repo.aggregate(TreeReport, :count, :id),
       estimated_kg: nil,
+      cities: cities(),
       note:
-        "Les quantités d'arbres et le taux de reprise des haies viennent de la base. Le coefficient CO₂ Citizing n'est pas encore appliqué."
+        "Les arbres du tableur jusqu'à fin 2026 sont sans suivi. À partir de 2027, ils sont suivis. Le coefficient CO₂ Citizing n'est pas dans ces fichiers."
     }
   end
+
+  def cities do
+    Repo.all(
+      from t in GivenTree,
+        where: not is_nil(t.city),
+        group_by: [t.city, t.postal_code, t.lat, t.lng],
+        select: %{city: t.city, postal_code: t.postal_code, lat: t.lat, lng: t.lng, quantity: sum(t.quantity)},
+        order_by: [desc: sum(t.quantity)],
+        limit: 40
+    )
+    |> Enum.map(&Map.update!(&1, :quantity, fn qty -> to_int(qty) end))
+  end
+
+  defp count_sum(schema), do: schema |> Repo.aggregate(:sum, :quantity) |> to_int()
+
+  defp count_sum(GivenTree, tracked) do
+    Repo.one(from(t in GivenTree, where: t.tracked == ^tracked, select: sum(t.quantity))) |> to_int()
+  end
+
+  defp to_int(nil), do: 0
+  defp to_int(%Decimal{} = value), do: value |> Decimal.round() |> Decimal.to_integer()
+  defp to_int(value) when is_integer(value), do: value
+  defp to_int(value) when is_float(value), do: round(value)
+
+  def import_sheet(csv) when is_binary(csv), do: Repousse.Impact.SheetImport.import_csv(csv)
 
   def present_planting(%ProjectPlanting{} = planting) do
     %{

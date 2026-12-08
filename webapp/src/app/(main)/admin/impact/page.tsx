@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createGift, createHedge, fetchImpact, type Gift, type Hedge, type ImpactSummary } from "@/lib/api/impact";
+import { createGift, createHedge, fetchImpact, importGiftSheet, syncHelloAsso, type Gift, type Hedge, type ImpactSummary } from "@/lib/api/impact";
 import { fetchPublicTaxa } from "@/lib/api/taxa";
 import type { Taxon } from "@/types/taxon";
 
@@ -96,6 +96,53 @@ export default function ImpactPage() {
         <h1 className="font-semibold text-2xl">Impact</h1>
         <p className="mt-1 max-w-2xl text-muted-foreground text-sm">{summary?.note}</p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Arbres déjà donnés</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm">
+            Sans suivi, jusqu'à fin 2026 : {summary?.sheet_untracked ?? 0}. Avec suivi, à partir de 2027 :{" "}
+            {summary?.sheet_tracked ?? 0}.
+          </p>
+          <Label htmlFor="sheet">Importer le tableur (CSV)</Label>
+          <Input
+            id="sheet"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              importGiftSheet(file)
+                .then((result) => {
+                  toast.success(`${result.imported} lignes importées.`);
+                  return load();
+                })
+                .catch((err) => toast.error(err instanceof Error ? err.message : "Échec de l'import."));
+            }}
+          />
+          <div className="space-y-1 text-sm">
+            {(summary?.cities ?? []).map((city) => (
+              <p key={`${city.city}-${city.postal_code}`}>
+                {city.city}
+                {city.postal_code ? ` (${city.postal_code})` : ""} · {city.quantity}
+              </p>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              syncHelloAsso()
+                .then((result) => toast.success(`${result.updated} compte(s) marqués à jour.`))
+                .catch((err) => toast.error(err instanceof Error ? err.message : "HelloAsso n'a pas répondu."))
+            }
+          >
+            Synchroniser les adhésions HelloAsso
+          </Button>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

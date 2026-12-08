@@ -38,4 +38,16 @@ defmodule RepousseWeb.Admin.ImpactController do
       conn |> put_status(:created) |> json(%{data: Impact.present_hedge(hedge)})
     end
   end
+
+  operation :import_sheet,
+    summary: "Replace the historical gift list with a CSV export of the association spreadsheet",
+    responses: [ok: API.object("Import result")]
+
+  def import_sheet(conn, %{"file" => %Plug.Upload{path: path}}) do
+    case path |> File.read!() |> Impact.import_sheet() do
+      {:ok, result} -> json(conn, %{data: result})
+      {:error, :empty_sheet} -> conn |> put_status(:unprocessable_entity) |> json(%{error: "Le fichier est vide."})
+      {:error, reason} -> conn |> put_status(:unprocessable_entity) |> json(%{error: inspect(reason)})
+    end
+  end
 end
