@@ -55,9 +55,11 @@ NEXT_PUBLIC_HANKO_API_URL=http://auth.localhost
 NEXT_PUBLIC_API_URL=http://api.localhost
 CORS_ORIGIN=http://www.localhost,http://localhost:3000,http://localhost:3002
 
-# Optional — for HelloAsso sync:
-HELLOASSO_API_URL=
-HELLOASSO_API_KEY=
+# Optional — HelloAsso, on the backend service only:
+HELLOASSO_API_BASE=https://api.helloasso.com
+HELLOASSO_CLIENT_ID=
+HELLOASSO_CLIENT_SECRET=
+HELLOASSO_ORG_SLUG=repousse
 ```
 
 > `SECRET_KEY_BASE` is auto-generated on first `make setup`. You can also generate one manually: `cd backend && mix phx.gen.secret`

@@ -139,7 +139,11 @@ services:
       MAILPIT_SMTP_HOST: mailpit
       MAILPIT_SMTP_PORT: 1025
       WEBAPP_URL: ${WEBAPP_URL:-http://www.localhost}
+      HELLOASSO_API_BASE: ${HELLOASSO_API_BASE:-}
       HELLOASSO_API_URL: ${HELLOASSO_API_URL:-}
+      HELLOASSO_ORG_SLUG: ${HELLOASSO_ORG_SLUG:-repousse}
+      HELLOASSO_CLIENT_ID: ${HELLOASSO_CLIENT_ID:-}
+      HELLOASSO_CLIENT_SECRET: ${HELLOASSO_CLIENT_SECRET:-}
       HELLOASSO_API_KEY: ${HELLOASSO_API_KEY:-}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://www.localhost,http://localhost:3000,http://localhost:3002}
       MINIO_ENDPOINT: http://minio:9000

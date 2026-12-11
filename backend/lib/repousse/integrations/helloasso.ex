@@ -4,6 +4,10 @@ defmodule Repousse.Integrations.Helloasso do
   for them during the current year. Credentials stay in the environment
   (`HELLOASSO_CLIENT_ID`, `HELLOASSO_CLIENT_SECRET`). Unknown payers are
   not turned into accounts, and nobody is suspended from a partial read.
+
+  HelloAsso asks callers to keep the refresh token and reuse it, instead of
+  asking for a new client-credentials token on every click. The token pair
+  lives in memory for this server process.
   """
 
   import Ecto.Query
@@ -15,7 +19,7 @@ defmodule Repousse.Integrations.Helloasso do
     year = Date.utc_today().year
 
     with {:ok, token} <- access_token(),
-         {:ok, payments} <- payments(token) do
+         {:ok, payments} <- fetch_payments(token, settings().org_slug) do
       updated =
         payments
         |> Enum.filter(&paid_this_year?(&1, year))
@@ -26,61 +30,63 @@ defmodule Repousse.Integrations.Helloasso do
 
       Logger.info("HelloAsso sync marked #{updated} existing account(s) for #{year}")
       {:ok, %{updated: updated, payments: length(payments)}}
+    else
+      {:error, reason} = error ->
+        Logger.warning("HelloAsso sync: #{explain_error(reason)}")
+        error
     end
+  end
+
+  def explain_error(:not_configured) do
+    "Les identifiants API HelloAsso ne sont pas configurés sur le serveur."
+  end
+
+  def explain_error({:http, 401, detail}) do
+    append("HelloAsso refuse l'identifiant. #{config_summary()}", detail)
+  end
+
+  def explain_error({:http, 404, _detail}) do
+    "HelloAsso ne trouve pas l'association. Le slug attendu est « repousse » (HELLOASSO_ORG_SLUG)."
+  end
+
+  def explain_error({:http, status, detail}) when is_binary(detail) do
+    "HelloAsso a refusé la synchronisation : #{detail}"
+    |> then(fn message ->
+      if status == 400, do: message, else: message <> " (HTTP #{status})"
+    end)
+  end
+
+  def explain_error({:http, status, _detail}) do
+    "HelloAsso a répondu HTTP #{status}."
+  end
+
+  def explain_error({:transport, detail}) do
+    append("HelloAsso n'a pas répondu.", detail)
+  end
+
+  def explain_error(_reason) do
+    "HelloAsso n'a pas répondu."
   end
 
   def access_token do
-    config = Application.get_env(:repousse, :helloasso, [])
-    client_id = config[:client_id]
-    client_secret = config[:client_secret]
-    base = config[:api_base] || "https://api.helloasso.com"
+    config = settings()
 
-    if blank?(client_id) or blank?(client_secret) do
-      {:error, :not_configured}
-    else
-      body = URI.encode_query(grant_type: "client_credentials", client_id: client_id, client_secret: client_secret)
+    cond do
+      blank?(config.client_id) or blank?(config.client_secret) ->
+        {:error, :not_configured}
 
-      case Req.post("#{base}/oauth2/token",
-             body: body,
-             headers: [{"content-type", "application/x-www-form-urlencoded"}]
-           ) do
-        {:ok, %{status: 200, body: %{"access_token" => token}}} -> {:ok, token}
-        {:ok, %{status: status}} -> {:error, {:http_error, status}}
-        {:error, reason} -> {:error, reason}
-      end
-    end
-  end
-
-  defp payments(token) do
-    config = Application.get_env(:repousse, :helloasso, [])
-    base = config[:api_base] || "https://api.helloasso.com"
-    slug = config[:org_slug] || "repousse"
-    collect(token, base, slug, 1, [])
-  end
-
-  defp collect(_token, _base, _slug, page, acc) when page > 20, do: {:ok, acc}
-
-  defp collect(token, base, slug, page, acc) do
-    case Req.get("#{base}/v5/organizations/#{slug}/payments",
-           params: [pageIndex: page, pageSize: 100],
-           headers: [{"authorization", "Bearer #{token}"}]
-         ) do
-      {:ok, %{status: 200, body: body}} ->
-        rows = body["data"] || []
-        total = get_in(body, ["pagination", "totalPages"]) || page
-
-        if page >= total or rows == [] do
-          {:ok, acc ++ rows}
-        else
-          collect(token, base, slug, page + 1, acc ++ rows)
+      true ->
+        case cached_access() do
+          {:ok, token} -> {:ok, token}
+          :miss -> fetch_token(config)
         end
-
-      {:ok, %{status: status}} ->
-        {:error, {:http_error, status}}
-
-      {:error, reason} ->
-        {:error, reason}
     end
+  end
+
+  @doc false
+  def reset_cache do
+    if pid = Process.whereis(__MODULE__.Cache), do: Agent.stop(pid)
+    :ok
   end
 
   def paid_this_year?(%{"date" => date, "state" => state}, year) do
@@ -88,6 +94,240 @@ defmodule Repousse.Integrations.Helloasso do
   end
 
   def paid_this_year?(_, _), do: false
+
+  defp fetch_token(config) do
+    result =
+      case cache_get()[:refresh] do
+        refresh when is_binary(refresh) and refresh != "" ->
+          case post_form("/oauth2/token", grant_type: "refresh_token", refresh_token: refresh) do
+            {:ok, %{"access_token" => _}} = ok -> ok
+            _ -> credentials_grant(config)
+          end
+
+        _ ->
+          credentials_grant(config)
+      end
+
+    case result do
+      {:ok, %{"access_token" => token} = body} ->
+        store_token(token, body)
+        {:ok, token}
+
+      error ->
+        error
+    end
+  end
+
+  defp credentials_grant(config) do
+    post_form("/oauth2/token",
+      grant_type: "client_credentials",
+      client_id: config.client_id,
+      client_secret: config.client_secret
+    )
+  end
+
+  defp fetch_payments(token, slug) do
+    result =
+      case pages(token, slug, pageSize: 20) do
+        {:error, {:http, 400, _}} -> pages(token, slug, [])
+        other -> other
+      end
+
+    case result do
+      {:error, {:http, status, _}} when status in [400, 404] ->
+        case alternate_slug(token, slug) do
+          {:ok, other} -> pages(token, other, pageSize: 20)
+          _ -> result
+        end
+
+      other ->
+        other
+    end
+  end
+
+  defp pages(token, slug, params) do
+    walk(token, slug, params, nil, [], MapSet.new(), 0)
+  end
+
+  defp walk(_token, _slug, _params, _continuation, acc, _seen, page) when page >= 100, do: {:ok, acc}
+
+  defp walk(token, slug, params, continuation, acc, seen, page) do
+    query =
+      if is_binary(continuation) and continuation != "" do
+        Keyword.put(params, :continuationToken, continuation)
+      else
+        params
+      end
+
+    case request(:get, "/v5/organizations/#{URI.encode(slug)}/payments", token, query) do
+      {:ok, body} when is_map(body) ->
+        rows = body["data"] || []
+        next = get_in(body, ["pagination", "continuationToken"])
+
+        cond do
+          rows == [] ->
+            {:ok, acc}
+
+          not is_binary(next) or next == "" or MapSet.member?(seen, next) ->
+            {:ok, acc ++ rows}
+
+          true ->
+            walk(token, slug, params, next, acc ++ rows, MapSet.put(seen, next), page + 1)
+        end
+
+      {:ok, _} ->
+        {:ok, acc}
+
+      error ->
+        error
+    end
+  end
+
+  defp alternate_slug(token, current) do
+    case request(:get, "/v5/users/me/organizations", token, []) do
+      {:ok, orgs} when is_list(orgs) ->
+        slugs =
+          for %{"organizationSlug" => slug} <- orgs,
+              is_binary(slug) and slug != "" and slug != current,
+              do: slug
+
+        case slugs do
+          [slug | _] -> {:ok, slug}
+          [] -> :error
+        end
+
+      _ ->
+        :error
+    end
+  end
+
+  defp post_form(path, form) do
+    config = settings()
+
+    opts =
+      [method: :post, url: config.api_base <> path, form: form, retry: false, redirect: false]
+      |> Keyword.merge(req_options())
+
+    finish(Req.request(opts))
+  end
+
+  defp request(method, path, token, params) do
+    config = settings()
+
+    opts =
+      [method: method, url: config.api_base <> path, auth: {:bearer, token}, retry: false, redirect: false]
+      |> maybe_params(params)
+      |> Keyword.merge(req_options())
+
+    finish(Req.request(opts))
+  end
+
+  defp maybe_params(opts, []), do: opts
+  defp maybe_params(opts, params), do: Keyword.put(opts, :params, params)
+
+  defp finish({:ok, %{status: status, body: body}}) when status in 200..299, do: {:ok, decode(body)}
+  defp finish({:ok, %{status: status, body: body}}), do: {:error, {:http, status, detail(decode(body))}}
+  defp finish({:error, reason}), do: {:error, {:transport, transport_message(reason)}}
+
+  defp req_options, do: Application.get_env(:repousse, :helloasso_req_options, [])
+
+  defp decode(body) when is_map(body) or is_list(body), do: body
+
+  defp decode(body) when is_binary(body) do
+    case Jason.decode(body) do
+      {:ok, decoded} -> decoded
+      _ -> body
+    end
+  end
+
+  defp decode(body), do: body
+
+  defp detail(%{"errors" => errors}) when is_list(errors) do
+    errors
+    |> Enum.map(fn
+      %{"message" => text} when is_binary(text) -> text
+      _ -> nil
+    end)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" ")
+    |> readable()
+  end
+
+  defp detail(%{"error_description" => text}) when is_binary(text), do: readable(text)
+  defp detail(%{"error" => text}) when is_binary(text), do: readable(text)
+  defp detail(%{"message" => text}) when is_binary(text), do: readable(text)
+  defp detail(text) when is_binary(text), do: readable(text)
+  defp detail(_), do: nil
+
+  defp readable(text) when is_binary(text) do
+    text = String.trim(text)
+
+    cond do
+      text == "" -> nil
+      String.contains?(text, "<") -> nil
+      String.length(text) > 240 -> String.slice(text, 0, 240)
+      true -> text
+    end
+  end
+
+  defp readable(_), do: nil
+
+  defp transport_message(%{reason: reason}) when is_atom(reason), do: Atom.to_string(reason)
+  defp transport_message(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp transport_message(_), do: nil
+
+  defp append(base, nil), do: base
+  defp append(base, detail), do: base <> " (" <> detail <> ")"
+
+  defp store_token(token, body) do
+    refresh = Map.get(body, "refresh_token") || cache_get()[:refresh]
+    ttl = max(expires_in(body) - 60, 30)
+
+    cache_put(%{
+      access: token,
+      refresh: refresh,
+      expires_at: System.system_time(:second) + ttl
+    })
+  end
+
+  defp expires_in(%{"expires_in" => seconds}) when is_integer(seconds), do: seconds
+
+  defp expires_in(%{"expires_in" => seconds}) when is_binary(seconds) do
+    case Integer.parse(seconds) do
+      {number, _} -> number
+      _ -> 1800
+    end
+  end
+
+  defp expires_in(_), do: 1800
+
+  defp cached_access do
+    now = System.system_time(:second)
+
+    case cache_get() do
+      %{access: token, expires_at: expires_at} when is_binary(token) and expires_at > now -> {:ok, token}
+      _ -> :miss
+    end
+  end
+
+  defp cache_get do
+    ensure_cache()
+    Agent.get(__MODULE__.Cache, & &1)
+  end
+
+  defp cache_put(state) do
+    ensure_cache()
+    Agent.update(__MODULE__.Cache, fn _ -> state end)
+  end
+
+  # Unlinked on purpose: a request process must not take the token cache
+  # down with it when the response has been sent.
+  defp ensure_cache do
+    case Agent.start(fn -> %{} end, name: __MODULE__.Cache) do
+      {:ok, pid} -> pid
+      {:error, {:already_started, pid}} -> pid
+    end
+  end
 
   defp payment_year(<<year::binary-size(4), "-", _::binary>>) do
     case Integer.parse(year) do
@@ -98,11 +338,18 @@ defmodule Repousse.Integrations.Helloasso do
 
   defp payment_year(_), do: nil
 
-  defp payer_email(%{"payer" => %{"email" => email}}) when is_binary(email) and email != "", do: String.downcase(email)
+  defp payer_email(%{"payer" => %{"email" => email}}) when is_binary(email) and email != "" do
+    String.downcase(String.trim(email))
+  end
+
+  defp payer_email(%{"user" => %{"email" => email}}) when is_binary(email) and email != "" do
+    String.downcase(String.trim(email))
+  end
+
   defp payer_email(_), do: nil
 
   defp mark_current(email, year) do
-    user = Repo.one(from u in User, where: fragment("lower(?)", u.email) == ^String.downcase(email))
+    user = Repo.one(from u in User, where: fragment("lower(?)", u.email) == ^email)
 
     case user do
       nil ->
@@ -115,6 +362,88 @@ defmodule Repousse.Integrations.Helloasso do
         end
     end
   end
+
+  def from_system_env do
+    legacy_url = present_env("HELLOASSO_API_URL")
+
+    %{
+      api_base: present_env("HELLOASSO_API_BASE") || url_or_nil(legacy_url) || "https://api.helloasso.com",
+      org_slug: present_env("HELLOASSO_ORG_SLUG") || "repousse",
+      client_id: present_env("HELLOASSO_CLIENT_ID") || id_or_nil(legacy_url),
+      client_secret: present_env("HELLOASSO_CLIENT_SECRET") || present_env("HELLOASSO_API_KEY")
+    }
+  end
+
+  def log_configuration do
+    Logger.info("HelloAsso: #{config_summary()}")
+  end
+
+  def config_summary do
+    config = settings()
+
+    "serveur #{config.api_base}, association #{config.org_slug}, identifiant #{presence(config.client_id)}, secret #{presence(config.client_secret)}. Clé de production sur https://api.helloasso.com, pas la clé de test."
+  end
+
+  defp settings do
+    raw = Application.get_env(:repousse, :helloasso, [])
+    env = from_system_env()
+    base = clean(raw[:api_base]) || env.api_base
+
+    %{
+      client_id: clean(raw[:client_id]) || env.client_id,
+      client_secret: clean(raw[:client_secret]) || env.client_secret,
+      api_base: String.trim_trailing(base, "/"),
+      org_slug: clean(raw[:org_slug]) || env.org_slug
+    }
+  end
+
+  defp present_env(name) do
+    case System.get_env(name) do
+      value when is_binary(value) ->
+        value = value |> String.trim() |> unwrap_quotes() |> String.trim()
+        if value == "", do: nil, else: value
+
+      _ ->
+        nil
+    end
+  end
+
+  defp url_or_nil("http://" <> _ = url), do: url
+  defp url_or_nil("https://" <> _ = url), do: url
+  defp url_or_nil(_), do: nil
+
+  defp id_or_nil(nil), do: nil
+  defp id_or_nil("http://" <> _), do: nil
+  defp id_or_nil("https://" <> _), do: nil
+  defp id_or_nil(value), do: value
+
+  defp presence(nil), do: "absent"
+  defp presence(value) when is_binary(value), do: "présent (#{String.length(value)} caractères)"
+
+  defp clean(nil), do: nil
+
+  defp clean(value) when is_binary(value) do
+    value
+    |> String.trim()
+    |> unwrap_quotes()
+    |> String.trim()
+    |> empty_to_nil()
+  end
+
+  defp clean(_), do: nil
+
+  defp unwrap_quotes(<<char, _rest::binary>> = value) when char in [?", ?'] do
+    if String.ends_with?(value, <<char>>) and byte_size(value) >= 2 do
+      binary_part(value, 1, byte_size(value) - 2)
+    else
+      value
+    end
+  end
+
+  defp unwrap_quotes(value), do: value
+
+  defp empty_to_nil(""), do: nil
+  defp empty_to_nil(value), do: value
 
   defp blank?(value), do: not is_binary(value) or String.trim(value) == ""
 end

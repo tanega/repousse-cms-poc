@@ -27,11 +27,7 @@ if ops_email = System.get_env("OPS_NOTIFICATION_EMAIL") do
   config :repousse, :ops_notification_email, ops_email
 end
 
-config :repousse, :helloasso,
-  api_base: System.get_env("HELLOASSO_API_BASE", "https://api.helloasso.com"),
-  org_slug: System.get_env("HELLOASSO_ORG_SLUG", "repousse"),
-  client_id: System.get_env("HELLOASSO_CLIENT_ID"),
-  client_secret: System.get_env("HELLOASSO_CLIENT_SECRET")
+config :repousse, :helloasso, Repousse.Integrations.Helloasso.from_system_env()
 
 hanko_api_url = System.get_env("HANKO_API_URL", "http://auth.localhost")
 

@@ -5,8 +5,12 @@ defmodule Repousse.Application do
 
   use Application
 
+  alias Repousse.Integrations.Helloasso
+
   @impl true
   def start(_type, _args) do
+    Helloasso.log_configuration()
+
     children = [
       RepousseWeb.Telemetry,
       Repousse.Repo,
