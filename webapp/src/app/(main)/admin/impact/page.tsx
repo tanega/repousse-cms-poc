@@ -94,7 +94,12 @@ export default function ImpactPage() {
     <div className="@container/main flex flex-col gap-6">
       <div>
         <h1 className="font-semibold text-2xl">Impact</h1>
-        <p className="mt-1 max-w-2xl text-muted-foreground text-sm">{summary?.note}</p>
+        {summary?.note ? (
+          <details className="mt-1 max-w-2xl text-muted-foreground text-sm">
+            <summary className="w-fit cursor-pointer text-link underline underline-offset-4">Comment c'est calculé ?</summary>
+            <p className="mt-1">{summary.note}</p>
+          </details>
+        ) : null}
         {summary && summary.communes_unplaced > 0 ? (
           <p className="mt-1 text-muted-foreground text-sm">
             {summary.communes_unplaced} don{summary.communes_unplaced > 1 ? "s" : ""} sans commune placée.

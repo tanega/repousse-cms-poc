@@ -23,7 +23,8 @@ export function HankoAuth({ onSessionCreated }: { onSessionCreated?: () => void 
       if (onSessionCreated) {
         onSessionCreated();
       } else {
-        window.location.href = "/membres/me";
+        // /dashboard sends admins to the impact home and members to their own space.
+        window.location.href = "/dashboard";
       }
     };
 
@@ -34,12 +35,8 @@ export function HankoAuth({ onSessionCreated }: { onSessionCreated?: () => void 
     };
   }, [onSessionCreated]);
 
-  return (
-    <hanko-auth
-      lang={HANKO_LANG}
-      style={{ ["--color" as string]: "#111111", ["--brand-color" as string]: "#111111" }}
-    />
-  );
+  // Colours come from the theme in globals.css: dark text on #caca40 buttons (9.2:1).
+  return <hanko-auth lang={HANKO_LANG} />;
 }
 
 function attachPasswordToggle() {

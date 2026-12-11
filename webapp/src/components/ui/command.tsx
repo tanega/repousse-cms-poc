@@ -34,8 +34,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title = "Recherche",
+  description = "Chercher une page de l'application",
   children,
   className,
   showCloseButton = false,

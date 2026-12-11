@@ -18,7 +18,7 @@ test.describe("administrateur (non superadmin)", () => {
     }
 
     // …and the top bar keeps only the light/dark switch and the account menu.
-    await expect(page.getByRole("button", { name: /Current theme/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Affichage/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open GitHub repository" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Theme settings" })).toHaveCount(0);
   });
@@ -48,7 +48,7 @@ test.describe("administrateur (non superadmin)", () => {
   test("the command palette does not offer them either", async ({ page }) => {
     await page.goto("/admin/adherents");
     await page.keyboard.press("Control+j");
-    await page.getByPlaceholder(/Search|Rechercher/i).fill("Kanban");
+    await page.getByPlaceholder(/Chercher une page/i).fill("Kanban");
     await expect(page.getByRole("option", { name: /Kanban/ })).toHaveCount(0);
   });
 });
@@ -77,7 +77,9 @@ test.describe("membre", () => {
 
   test("does not see the top bar extras", async ({ page }) => {
     await page.goto("/dashboard/me");
-    await expect(page.getByRole("button", { name: /Current theme/ })).toBeVisible();
+    // Members get the light interface only: no theme switch, no shortcut hint.
+    await expect(page.getByRole("button", { name: /^Affichage/ })).toHaveCount(0);
+    await expect(page.getByText("Ctrl J")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open GitHub repository" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Theme settings" })).toHaveCount(0);
   });

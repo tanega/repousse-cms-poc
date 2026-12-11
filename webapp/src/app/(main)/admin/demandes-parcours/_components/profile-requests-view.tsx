@@ -30,7 +30,7 @@ import { formatPhone } from "@/lib/phone";
 import type { HostingEquipment, ProfileStatus, ProfileType } from "@/types/user";
 
 const PROFILE_LABELS: Record<ProfileType, string> = {
-  volunteer: "Bénévole",
+  volunteer: "Adhérent·e",
   adoptant: "Adoptant",
   host_family: "Famille d'accueil",
 };
@@ -106,7 +106,7 @@ export function ProfileRequestsView() {
   return (
     <div className="@container/main flex flex-col gap-6">
       <div>
-        <h1 className="font-semibold text-2xl">Demandes de parcours</h1>
+        <h1 className="font-semibold text-2xl">Demandes à valider</h1>
         <p className="text-muted-foreground text-sm">
           Validez les demandes des membres qui souhaitent rejoindre un parcours (Adoptant, Famille d'accueil). Le membre
           est notifié de votre décision.

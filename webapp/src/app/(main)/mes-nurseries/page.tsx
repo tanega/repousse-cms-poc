@@ -14,7 +14,7 @@ export default function MesNurseriesPage() {
       <div>
         <h1 className="font-semibold text-2xl">Mes nurseries</h1>
         <p className="mt-1 text-muted-foreground text-sm">
-          Ajoutez ou retirez vos arbres. Un bouton par ligne les dépose à la clé des champs.
+          Ajoutez ou retirez vos arbres. Un bouton par ligne les dépose à la Clé des Champs.
         </p>
       </div>
       <MesNurseriesView />

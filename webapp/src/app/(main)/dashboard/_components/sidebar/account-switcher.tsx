@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { BadgeCheck, Bell, LogOut, User } from "lucide-react";
 
+import { roleLabels } from "@/app/(main)/admin/adherents/_components/data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -44,7 +45,7 @@ export function AccountSwitcher() {
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
               <span className="truncate font-semibold">{name}</span>
-              <span className="truncate text-xs capitalize">{user.role}</span>
+              <span className="truncate text-muted-foreground text-xs">{roleLabels[user.role]}</span>
             </div>
           </div>
         </DropdownMenuLabel>
@@ -72,7 +73,7 @@ export function AccountSwitcher() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => hankoLogout()}>
           <LogOut />
-          Log out
+          Se déconnecter
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

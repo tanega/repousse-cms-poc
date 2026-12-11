@@ -1,9 +1,13 @@
 import {
   BookOpen,
+  Boxes,
   Calendar,
   ChartBar,
   CheckSquare,
+  ClipboardCheck,
+  FilePenLine,
   GraduationCap,
+  HeartHandshake,
   Home,
   Kanban,
   LayoutDashboard,
@@ -78,7 +82,7 @@ export interface NavGroup {
 export const sidebarItems: NavGroup[] = [
   {
     id: 0,
-    label: "Mes ressources",
+    // No label: the first entries speak for themselves.
     items: [
       {
         id: "me",
@@ -126,7 +130,7 @@ export const sidebarItems: NavGroup[] = [
         id: "vie-associative",
         title: "Vie associative",
         url: "/dashboard/vie-associative",
-        icon: Leaf,
+        icon: HeartHandshake,
         minRole: "superadmin",
       },
       {
@@ -185,7 +189,7 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "admin-demandes-parcours",
-        title: "Demandes de parcours",
+        title: "À valider",
         url: "/admin/demandes-parcours",
         icon: UserCheck,
         minRole: "admin",
@@ -207,7 +211,7 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "admin-familles-accueil",
-        title: "Familles d'accueil & nurseries",
+        title: "Familles d'accueil",
         url: "/admin/familles-accueil",
         icon: Warehouse,
         minRole: "admin",
@@ -221,23 +225,16 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "admin-cle-des-champs",
-        title: "Dispo à la clé des champs",
+        title: "Stock Clé des Champs",
         url: "/admin/cle-des-champs",
-        icon: Warehouse,
-        minRole: "admin",
-      },
-      {
-        id: "admin-impact",
-        title: "Impact",
-        url: "/admin/impact",
-        icon: Leaf,
+        icon: Boxes,
         minRole: "admin",
       },
       {
         id: "admin-academie",
         title: "Académie",
         url: "/admin/academie",
-        icon: BookOpen,
+        icon: FilePenLine,
         minRole: "admin",
       },
       {
@@ -249,9 +246,9 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "remise",
-        title: "Remise des plants",
+        title: "Remise du jour",
         url: "/remise",
-        icon: Package,
+        icon: ClipboardCheck,
         minRole: "admin",
       },
       {

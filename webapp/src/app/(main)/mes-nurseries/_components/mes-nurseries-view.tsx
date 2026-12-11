@@ -212,7 +212,7 @@ export function MesNurseriesView() {
       {deposits.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Déjà déposés à la clé des champs</CardTitle>
+            <CardTitle className="text-base">Déjà déposés à la Clé des Champs</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             {deposits.map((deposit) => (

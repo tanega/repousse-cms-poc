@@ -442,7 +442,7 @@ export function DistributionForm({ mode, distributionId, status, defaultValues }
           <p className="text-muted-foreground text-sm">
             {isEdit
               ? "Modifiez les informations, créneaux et stock de cet événement."
-              : "Structurez une nouvelle campagne de distribution de végétaux. L'événement est créé en Brouillon."}
+              : "Structurez une nouvelle campagne de distribution de végétaux. Elle reste invisible des adoptants tant que vous ne l'avez pas publiée."}
           </p>
         </div>
       </div>
@@ -631,9 +631,9 @@ export function DistributionForm({ mode, distributionId, status, defaultValues }
             {deposits.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Dispo à la clé des champs</CardTitle>
+                  <CardTitle className="text-base">Stock Clé des Champs</CardTitle>
                   <CardDescription className="text-xs">
-                    Cochez les arbres à verser dans le stock de cette distribution. Ils quittent le stock de la clé des champs.
+                    Cochez les arbres à verser dans le stock de cette distribution. Ils quittent le stock de la Clé des Champs.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -733,7 +733,7 @@ export function DistributionForm({ mode, distributionId, status, defaultValues }
                 <p className="text-muted-foreground text-xs">
                   {isEdit
                     ? "Changez le statut depuis la fiche de l'événement une fois les modifications enregistrées."
-                    : "L'événement est créé en Brouillon, non visible par les Adoptants. Publiez-le depuis sa fiche."}
+                    : "La distribution reste invisible des adoptants tant qu'elle n'est pas publiée. Publiez-la depuis sa fiche."}
                 </p>
                 {isEdit && distributionId && (
                   <>

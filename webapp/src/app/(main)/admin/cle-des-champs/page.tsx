@@ -71,7 +71,7 @@ export default function CleDesChampsPage() {
   return (
     <div className="@container/main flex flex-col gap-6">
       <div>
-        <h1 className="font-semibold text-2xl">Dispo à la clé des champs</h1>
+        <h1 className="font-semibold text-2xl">Stock Clé des Champs</h1>
         <p className="mt-1 text-muted-foreground text-sm">
           Arbres déposés par les familles d'accueil, prêts à être mis en distribution.
         </p>

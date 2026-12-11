@@ -37,6 +37,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link, var(--primary));
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -211,11 +212,14 @@ hanko-profile {
   --brand-color: var(--primary);
   --brand-color-shade-1: var(--accent-foreground);
   --brand-contrast-color: var(--primary-foreground);
-  --link-color: var(--primary);
+  --link-color: var(--link, var(--primary));
   --background-color: var(--card);
   --error-color: var(--destructive);
   --font-family: var(--font-sans), system-ui, sans-serif;
   --border-radius: var(--radius-md);
+  /* 48px fields and buttons: easy to hit on a phone. */
+  --item-height: 3rem;
+  --font-size: 1rem;
 }
 
 .disable-transitions * {

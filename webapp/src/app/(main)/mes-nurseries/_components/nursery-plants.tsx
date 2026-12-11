@@ -81,9 +81,9 @@ export function NurseryPlants({
                 type="button"
                 size="sm"
                 disabled={busy || pending || plant.quantity < 1}
-                onClick={() => run(() => onDeposit(plant.id), "Déposé à la clé des champs.")}
+                onClick={() => run(() => onDeposit(plant.id), "Déposé à la Clé des Champs.")}
               >
-                Déposé à la clé des champs
+                Déposé à la Clé des Champs
               </Button>
               {nursery && onGive && !pending && (
                 <DirectGift

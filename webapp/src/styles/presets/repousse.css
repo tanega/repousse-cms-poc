@@ -40,7 +40,15 @@ value: repousse
     --font-sans: var(--font-open-sans);
     --font-serif: var(--font-lora);
     --font-mono: var(--font-space-mono);
-    --tracking-normal: -0.03em;
+    /* Readability floor for every member, older ones included: 14px for the
+       smallest mentions, 16px for body text, normal letter spacing. Tailwind's
+       text-xs / text-sm read these variables, so every page follows. */
+    --tracking-normal: 0em;
+    --text-xs: 0.875rem;
+    --text-sm: 1rem;
+    /* #caca40 is a background colour only: as text on white it reads at 1.75:1.
+       Links use this deep green instead (6.3:1 on white). */
+    --link: #2f6b45;
     --shadow-2xs: 0px 10px 30px 0px hsl(140.8696 45.098% 10% / 0.05);
     --shadow-xs: 0px 10px 30px 0px hsl(140.8696 45.098% 10% / 0.05);
     --shadow-sm:
@@ -70,6 +78,7 @@ value: repousse
     --popover-foreground: oklch(0.9644 0.0029 84.559);
     --primary: #caca40;
     --primary-foreground: #1c2416;
+    --link: #8fd1a6;
     --secondary: oklch(0.7629 0.1217 95.17);
     --secondary-foreground: oklch(0.2246 0.0152 166.0816);
     --muted: oklch(0.2438 0.0116 167.5892);

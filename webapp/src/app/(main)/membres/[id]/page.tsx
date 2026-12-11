@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { Calendar, Home, Lock, MapPin, Ruler, Sprout, TreePine, Users, Warehouse } from "lucide-react";
+import { Calendar, Home, Lock, MapPin, Ruler, Sprout, TreePine, UserRound, Users, Warehouse } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchMemberProfile, type MemberProfile } from "@/lib/api/members";
 import { fetchPublicTaxa } from "@/lib/api/taxa";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
-import { type EngagementProfileId, toEngagementProfileId } from "@/lib/engagement/use-engagement-profiles";
+import {
+  ENGAGEMENT_PROFILE_LABELS,
+  type EngagementProfileId,
+  toEngagementProfileId,
+} from "@/lib/engagement/use-engagement-profiles";
 import { cn, getInitials } from "@/lib/utils";
 import type { Taxon } from "@/types/taxon";
 import type { HostingEquipment, UserProfile } from "@/types/user";
@@ -88,7 +92,8 @@ export default function MemberProfilePage() {
   }
 
   const { user: member, profiles, nurseries, visible } = profile;
-  const displayName = [member.first_name, member.last_name].filter(Boolean).join(" ") || "Membre sans nom";
+  const fullName = [member.first_name, member.last_name].filter(Boolean).join(" ");
+  const displayName = fullName || "Membre de Repousse";
   const engagements = profiles.map((p) => toEngagementProfileId(p.profile_type)).filter(Boolean);
   const hostFamily = profiles.find((p) => p.profile_type === "host_family");
   const canEdit = isOwnProfile || member.id === user?.id;
@@ -125,7 +130,9 @@ export default function MemberProfilePage() {
             <div className="-mt-12 shrink-0">
               <Avatar className="size-24 rounded-xl border-4 border-card shadow-md">
                 <AvatarImage src={member.avatar_url ?? undefined} alt={displayName} />
-                <AvatarFallback className="rounded-xl text-2xl">{getInitials(displayName)}</AvatarFallback>
+                <AvatarFallback className="rounded-xl text-2xl">
+                  {fullName ? getInitials(fullName) : <UserRound className="size-10 text-muted-foreground" />}
+                </AvatarFallback>
               </Avatar>
             </div>
             <div className="pb-1">
@@ -145,28 +152,32 @@ export default function MemberProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-2.5">
+          <div className="flex w-full flex-col items-end gap-2.5 sm:w-auto">
             {canEdit && (
-              <div className="flex flex-col items-stretch gap-2">
-                <Button asChild size="lg">
-                  <a href="https://www.helloasso.com/associations/repousse" target="_blank" rel="noreferrer">
-                    Je souhaite adhérer à Repousse à prix libre
-                  </a>
-                </Button>
+              <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto">
+                {!user?.adhesion_active && (
+                  <Button asChild size="lg">
+                    <a href="https://www.helloasso.com/associations/repousse" target="_blank" rel="noreferrer">
+                      Adhérer à Repousse (prix libre)
+                    </a>
+                  </Button>
+                )}
                 {!holdsProfile("host_family") && (
                   <Button asChild size="lg" variant="outline">
-                    <Link href={`/membres/${id}/settings`}>Je souhaite devenir famille d'accueil</Link>
+                    <Link href={`/membres/${id}/settings`}>Devenir famille d'accueil</Link>
                   </Button>
                 )}
                 {!holdsProfile("adoptant") && (
                   <Button asChild size="lg" variant="outline">
-                    <Link href="/mes-projets">Je souhaite devenir adoptant</Link>
+                    <Link href="/mes-projets">Devenir adoptant</Link>
                   </Button>
                 )}
                 {user?.adhesion_active ? (
                   <p className="text-right text-emerald-700 text-xs">Adhésion à jour</p>
                 ) : (
-                  <p className="text-right text-muted-foreground text-xs">Adhésion HelloAsso non confirmée</p>
+                  <p className="text-right text-muted-foreground text-xs">
+                    Adhésion {new Date().getFullYear()} pas encore reçue
+                  </p>
                 )}
               </div>
             )}
@@ -187,7 +198,7 @@ export default function MemberProfilePage() {
                       )}
                     >
                       <Icon className="size-3" />
-                      {p}
+                      {ENGAGEMENT_PROFILE_LABELS[p]}
                     </Badge>
                   );
                 })}
@@ -209,7 +220,16 @@ export default function MemberProfilePage() {
           ) : (
             <Card>
               <CardContent className="py-8 text-center text-muted-foreground text-sm">
-                Ce membre n'a pas encore renseigné d'informations complémentaires.
+                {canEdit ? (
+                  <>
+                    Votre profil est presque vide.{" "}
+                    <Link href={`/membres/${id}/settings`} className="text-link underline underline-offset-4">
+                      Complétez votre profil
+                    </Link>
+                  </>
+                ) : (
+                  "Ce membre n'a pas encore ajouté d'informations."
+                )}
               </CardContent>
             </Card>
           )}
@@ -275,7 +295,7 @@ export default function MemberProfilePage() {
                                   <Sprout className="size-3.5 shrink-0 text-muted-foreground" />
                                   <span className="truncate">{plantDisplayName(plant, taxa)}</span>
                                   {pending && (
-                                    <Badge variant="outline" className="text-[10px] text-amber-600 dark:text-amber-400">
+                                    <Badge variant="outline" className="text-amber-600 text-xs dark:text-amber-400">
                                       En attente
                                     </Badge>
                                   )}
