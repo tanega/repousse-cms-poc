@@ -178,6 +178,7 @@ defmodule RepousseWeb.Router do
       post "/users/:id/suspend", UserController, :suspend
       post "/users/:id/activate", UserController, :activate
       patch "/users/:id/role", UserController, :update_role
+      patch "/users/:id/handover_volunteer", UserController, :update_handover_volunteer
     end
   end
 
