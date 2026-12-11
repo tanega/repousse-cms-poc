@@ -85,6 +85,16 @@ export async function activateAdminUser(id: string): Promise<CurrentUser> {
   return data;
 }
 
+/** Lets a member record the day's handovers (Remise du jour), or takes it back. */
+export async function setHandoverVolunteer(id: string, handoverVolunteer: boolean): Promise<CurrentUser> {
+  const res = await authedFetch(`/api/v1/admin/users/${id}/handover_volunteer`, {
+    method: "PATCH",
+    body: JSON.stringify({ handover_volunteer: handoverVolunteer }),
+  });
+  const { data } = await res.json();
+  return data;
+}
+
 /** Superadmin only — server enforces via `Repousse.Accounts.Policy :assign_role`. */
 export async function updateUserRole(id: string, role: UserRole): Promise<CurrentUser> {
   const res = await authedFetch(`/api/v1/admin/users/${id}/role`, {

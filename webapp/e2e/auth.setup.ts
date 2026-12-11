@@ -82,7 +82,7 @@ async function loginWithPasscode(page: Page, email: string): Promise<void> {
   }
 
   for (let i = 0; i < 10; i++) {
-    if (/\/(dashboard|admin|membres)/.test(page.url())) break;
+    if (/\/(dashboard|admin|membres|espace|bienvenue)/.test(page.url())) break;
     await page.waitForTimeout(1000);
     const passer = hankoAuth.getByText("Passer", { exact: true });
     if ((await passer.count()) > 0) {
@@ -90,8 +90,9 @@ async function loginWithPasscode(page: Page, email: string): Promise<void> {
     }
   }
 
-  // /dashboard routes by role: admins land on /admin/impact, members on /membres/me.
-  await expect(page).toHaveURL(/\/(dashboard|admin|membres)/, { timeout: 15_000 });
+  // /dashboard routes by role: admins land on /admin/impact, members on /espace
+  // (or /bienvenue first, while the account has no first name).
+  await expect(page).toHaveURL(/\/(dashboard|admin|membres|espace|bienvenue)/, { timeout: 15_000 });
 }
 
 setup("authenticate as admin", async ({ page }) => {

@@ -92,6 +92,7 @@ export function SearchDialog() {
           sidebarItems,
           user?.role,
           user?.profiles.filter((p) => p.status === "active").map((p) => p.profile_type),
+          user?.handover_volunteer ?? false,
         ),
       ),
     [user],

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,9 +14,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { setHandoverVolunteer } from "@/lib/api/admin-users";
 import type { UserStatus } from "@/types/user";
 
-import { adherentCollection } from "./collection";
+import { adherentCollection, refreshAdherents } from "./collection";
 import { isAdhesionActive, statusLabels } from "./data";
 
 type FormValues = {
@@ -25,6 +27,7 @@ type FormValues = {
   status: UserStatus;
   membershipYear: string;
   adhesionActive: boolean;
+  handoverVolunteer: boolean;
 };
 
 type AdherentFormProps = {
@@ -45,7 +48,9 @@ export function AdherentForm({ mode, defaultValues, adherentId }: AdherentFormPr
     status: defaultValues?.status ?? "active",
     membershipYear: defaultValues?.membershipYear ?? `${new Date().getFullYear()}`,
     adhesionActive: defaultValues?.adhesionActive ?? false,
+    handoverVolunteer: defaultValues?.handoverVolunteer ?? false,
   });
+  const [savingHandover, setSavingHandover] = useState(false);
 
   function set<K extends keyof FormValues>(key: K, value: FormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -76,6 +81,7 @@ export function AdherentForm({ mode, defaultValues, adherentId }: AdherentFormPr
         email: values.email.trim(),
         role: "member",
         taxon_editor: false,
+        handover_volunteer: false,
         avatar_url: null,
         profile_visibility: "private",
         last_seen_at: null,
@@ -83,6 +89,22 @@ export function AdherentForm({ mode, defaultValues, adherentId }: AdherentFormPr
       });
     }
     router.push("/admin/adherents");
+  }
+
+  // Saved on its own endpoint, right away: it isn't part of the profile form.
+  async function handleHandoverChange(checked: boolean) {
+    if (!adherentId) return;
+    setSavingHandover(true);
+    try {
+      await setHandoverVolunteer(adherentId, checked);
+      set("handoverVolunteer", checked);
+      await refreshAdherents();
+      toast.success(checked ? "Cette personne peut faire la remise du jour." : "Accès à la remise du jour retiré.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Le changement n'a pas pu être enregistré.");
+    } finally {
+      setSavingHandover(false);
+    }
   }
 
   function handleDeactivate() {
@@ -206,6 +228,33 @@ export function AdherentForm({ mode, defaultValues, adherentId }: AdherentFormPr
               </div>
             </CardContent>
           </Card>
+
+          {isEdit && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Remise du jour</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <div>
+                    <Label htmlFor="handoverVolunteer" className="font-medium text-sm">
+                      Peut faire la remise
+                    </Label>
+                    <p className="text-muted-foreground text-xs leading-snug">
+                      Le jour de la distribution, cette personne note sur son téléphone ce que chacun emporte. Elle
+                      voit le nom et l'e-mail des personnes qui ont réservé. Enregistré tout de suite.
+                    </p>
+                  </div>
+                  <Switch
+                    id="handoverVolunteer"
+                    checked={values.handoverVolunteer}
+                    disabled={savingHandover}
+                    onCheckedChange={handleHandoverChange}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <div className="flex flex-col gap-2">
             <Button className="w-full" disabled={!canSubmit} onClick={handleSubmit}>
