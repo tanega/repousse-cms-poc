@@ -46,7 +46,7 @@ defmodule Repousse.Repo.Migrations.GivenTreesAndAcademyPages do
 
   defp page(slug, title, now) do
     %{
-      id: Ecto.UUID.generate(),
+      id: Ecto.UUID.bingenerate(),
       slug: slug,
       title: title,
       body: "",
