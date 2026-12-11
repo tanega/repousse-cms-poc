@@ -48,6 +48,8 @@ defmodule Repousse.Impact.SheetImport do
   defp row_to_attrs(row, index) do
     quantity = cell(row, index, "nombre") |> parse_quantity()
     year = cell(row, index, "annee") |> campaign_year()
+    species = present(cell(row, index, "especes"))
+    typology = present(cell(row, index, "typologie"))
 
     if quantity < 1 do
       []
@@ -55,7 +57,8 @@ defmodule Repousse.Impact.SheetImport do
       [
         %{
           quantity: quantity,
-          species: present(cell(row, index, "especes")) || present(cell(row, index, "typologie")),
+          species: species || typology,
+          plant_category: category_string(typology) || category_string(species),
           campaign: present(cell(row, index, "annee")),
           campaign_year: year,
           tracked: tracked?(year),
@@ -85,6 +88,13 @@ defmodule Repousse.Impact.SheetImport do
   defp present(value) do
     trimmed = value |> to_string() |> String.trim()
     if trimmed in ["", "#ERROR!"], do: nil, else: trimmed
+  end
+
+  defp category_string(label) do
+    case Repousse.Impact.Carbon.known_category(label) do
+      nil -> nil
+      category -> Atom.to_string(category)
+    end
   end
 
   defp normalize_header(name) do

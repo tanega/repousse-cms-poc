@@ -6,13 +6,20 @@ import { useEffect, useRef } from "react";
 import { Protocol } from "pmtiles";
 
 import type { NurseryMapPoint } from "@/types/nursery";
+import type { ImpactCity } from "@/lib/api/impact";
 
 import { pointsContact, pointsDistribution, projetsDePlantation, statsCommunales } from "./data";
 import type { AttributeKey, LayerId } from "./types";
 import { ATTRIBUTE_CONFIG, buildChoroplethPaint } from "./types";
 
 const BASEMAP = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
-const COLORS = { distribution: "#2563eb", projet: "#16a34a", contact: "#9333ea", nurserie: "#ea580c" } as const;
+const COLORS = {
+  distribution: "#2563eb",
+  projet: "#16a34a",
+  contact: "#9333ea",
+  nurserie: "#ea580c",
+  don: "#14532d",
+} as const;
 
 function popupHtml(lines: string[]): string {
   return lines.map((l) => `<p style="margin:2px 0;font-size:12px">${l}</p>`).join("");
@@ -23,8 +30,25 @@ interface CarteMapProps {
   layerVisibility: Record<LayerId, boolean>;
   /** Only real (non-mock) layer so far — fetched by the page, filtered server-side by visibility. */
   nurseries: NurseryMapPoint[];
+  gifts: ImpactCity[];
 }
 
+function giftFeatures(gifts: ImpactCity[]) {
+  return {
+    type: "FeatureCollection" as const,
+    features: gifts
+      .filter((gift) => gift.lat != null && gift.lng != null)
+      .map((gift) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [gift.lng as number, gift.lat as number] },
+        properties: {
+          commune: gift.city,
+          codePostal: gift.postal_code ?? "",
+          quantity: gift.quantity,
+        },
+      })),
+  };
+}
 function nurseryFeatures(nurseries: NurseryMapPoint[]) {
   return {
     type: "FeatureCollection" as const,
@@ -40,10 +64,12 @@ function nurseryFeatures(nurseries: NurseryMapPoint[]) {
   };
 }
 
-export function CarteMap({ communesAttribute, layerVisibility, nurseries }: CarteMapProps) {
+export function CarteMap({ communesAttribute, layerVisibility, nurseries, gifts }: CarteMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
+  const giftsRef = useRef(gifts);
+  giftsRef.current = gifts;
 
   // Initialise map once
   useEffect(() => {
@@ -336,6 +362,43 @@ export function CarteMap({ communesAttribute, layerVisibility, nurseries }: Cart
         map.getCanvas().style.cursor = "";
       });
 
+      map.addSource("dons", { type: "geojson", data: giftFeatures([]) });
+      map.addLayer({
+        id: "dons-points",
+        type: "circle",
+        source: "dons",
+        paint: {
+          "circle-color": COLORS.don,
+          "circle-radius": ["interpolate", ["linear"], ["get", "quantity"], 0, 6, 20, 10, 200, 18],
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": 2,
+        },
+      });
+      map.on("click", "dons-points", (e) => {
+        if (!e.features?.[0]) return;
+        const p = e.features[0].properties;
+        new maplibregl.Popup({ closeButton: false, maxWidth: "220px" })
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<strong style="font-size:13px">${p.commune}</strong>` +
+              popupHtml([
+                p.codePostal ? p.codePostal : "",
+                `${Number(p.quantity).toLocaleString("fr-FR")} arbres donnés`,
+                "Centre de la commune",
+              ].filter(Boolean)),
+          )
+          .addTo(map);
+      });
+      map.on("mouseenter", "dons-points", () => {
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "dons-points", () => {
+        map.getCanvas().style.cursor = "";
+      });
+
+      const giftsSource = map.getSource("dons") as maplibregl.GeoJSONSource | undefined;
+      giftsSource?.setData(giftFeatures(giftsRef.current));
+
       loadedRef.current = true;
     });
 
@@ -376,6 +439,7 @@ export function CarteMap({ communesAttribute, layerVisibility, nurseries }: Cart
       contacts: ["contacts-points"],
       stats: ["stats-circles"],
       nurseries: ["nurseries-points"],
+      dons: ["dons-points"],
     };
     for (const [id, layers] of Object.entries(layerMap)) {
       const vis = layerVisibility[id as LayerId] ? "visible" : "none";
@@ -392,6 +456,13 @@ export function CarteMap({ communesAttribute, layerVisibility, nurseries }: Cart
     const source = map.getSource("nurseries") as maplibregl.GeoJSONSource | undefined;
     source?.setData(nurseryFeatures(nurseries));
   }, [nurseries]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const source = map.getSource("dons") as maplibregl.GeoJSONSource | undefined;
+    source?.setData(giftFeatures(gifts));
+  }, [gifts]);
 
   return <div ref={containerRef} className="h-full w-full rounded-xl" />;
 }

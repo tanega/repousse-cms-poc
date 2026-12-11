@@ -159,6 +159,7 @@ defmodule RepousseWeb.Router do
     get "/dashboard/map/distributions", DashboardController, :map_distributions
     get "/dashboard/map/projects", DashboardController, :map_projects
     get "/dashboard/map/nurseries", DashboardController, :map_nurseries
+    get "/dashboard/map/gifts", DashboardController, :map_gifts
     get "/dashboard/calendar", DashboardController, :calendar
     get "/dashboard/exports/:type", DashboardController, :export
 

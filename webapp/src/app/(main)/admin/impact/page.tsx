@@ -95,6 +95,12 @@ export default function ImpactPage() {
       <div>
         <h1 className="font-semibold text-2xl">Impact</h1>
         <p className="mt-1 max-w-2xl text-muted-foreground text-sm">{summary?.note}</p>
+        {summary && summary.communes_unplaced > 0 ? (
+          <p className="mt-1 text-muted-foreground text-sm">
+            {summary.communes_unplaced} don{summary.communes_unplaced > 1 ? "s" : ""} sans commune placée.
+            Rechargez la page pour en placer d'autres.
+          </p>
+        ) : null}
       </div>
 
       <Card>
@@ -150,6 +156,18 @@ export default function ImpactPage() {
             <CardTitle className="text-base">Arbres donnés</CardTitle>
           </CardHeader>
           <CardContent className="font-semibold text-3xl tabular-nums">{summary?.trees_given ?? "—"}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">CO₂ par an</CardTitle>
+          </CardHeader>
+          <CardContent className="font-semibold text-3xl tabular-nums">{tonnes(summary?.co2_annual_tonnes)}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">CO₂ sur la durée</CardTitle>
+          </CardHeader>
+          <CardContent className="font-semibold text-3xl tabular-nums">{tonnes(summary?.co2_lifetime_tonnes)}</CardContent>
         </Card>
         <Card>
           <CardHeader>
@@ -258,4 +276,9 @@ export default function ImpactPage() {
       </Card>
     </div>
   );
+}
+
+function tonnes(value: number | null | undefined) {
+  if (value == null) return "—";
+  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} t`;
 }

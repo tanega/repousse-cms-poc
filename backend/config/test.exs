@@ -20,6 +20,9 @@ config :repousse, RepousseWeb.Endpoint,
   secret_key_base: "G8rsy3x6pUtWzejRZo3bRc3XGLGVF8Pu4KZEKTCivW6KfZ6Zrjxh37VtrVNpAWvF",
   server: false
 
+# Commune centres come from the national address file. Tests do not call it.
+config :repousse, :commune_geocoder, Repousse.Impact.CommuneGeocoder.Noop
+
 # In test we don't send emails
 config :repousse, Repousse.Mailer, adapter: Swoosh.Adapters.Test
 

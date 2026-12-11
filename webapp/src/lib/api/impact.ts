@@ -43,6 +43,9 @@ export interface ImpactSummary {
   mean_survival_rate: number | null;
   tree_reports: number;
   estimated_kg: number | null;
+  co2_annual_tonnes: number;
+  co2_lifetime_tonnes: number;
+  communes_unplaced: number;
   cities: ImpactCity[];
   note: string;
 }
@@ -97,6 +100,12 @@ export async function syncHelloAsso(): Promise<{ updated: number; payments: numb
   const res = await authedFetch("/api/v1/admin/helloasso/sync", { method: "POST" });
   const payload = await res.json();
   return payload.data;
+}
+
+export async function fetchGiftMapPoints(): Promise<ImpactCity[]> {
+  const res = await authedFetch("/api/v1/dashboard/map/gifts");
+  const { data } = await res.json();
+  return data;
 }
 
 export async function fetchImpact(): Promise<ImpactPayload> {

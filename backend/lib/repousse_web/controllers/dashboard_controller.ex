@@ -93,6 +93,14 @@ defmodule RepousseWeb.DashboardController do
     json(conn, %{data: Repousse.Nurseries.list_map_nurseries(conn.assigns.current_user)})
   end
 
+  operation :map_gifts,
+    summary: "Historical gifts placed at the centre of their commune",
+    responses: [ok: API.list("Gift communes")]
+
+  def map_gifts(conn, _params) do
+    json(conn, %{data: Repousse.Impact.map_gifts()})
+  end
+
   operation :calendar,
     summary: "List published distributions for the calendar view",
     responses: [ok: API.list("Calendar events")]

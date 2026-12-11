@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchNurseryMapPoints } from "@/lib/api/nurseries";
+import { fetchGiftMapPoints, type ImpactCity } from "@/lib/api/impact";
 import type { NurseryMapPoint } from "@/types/nursery";
 
 import { pointsDistribution, projetsDePlantation, statsCommunales } from "./_components/data";
@@ -29,6 +30,7 @@ const POINT_LAYERS: { id: LayerId; label: string; color: string }[] = [
   { id: "contacts", label: "Contacts régionaux", color: "#9333ea" },
   { id: "stats", label: "Stats bulles", color: "#ea580c" },
   { id: "nurseries", label: "Nurseries", color: "#ea580c" },
+  { id: "dons", label: "Arbres donnés", color: "#14532d" },
 ];
 
 const COMMUNE_ATTRS: { key: AttributeKey; label: string }[] = [
@@ -46,8 +48,10 @@ export default function CartePage() {
     contacts: true,
     stats: true,
     nurseries: true,
+    dons: true,
   });
   const [nurseries, setNurseries] = useState<NurseryMapPoint[]>([]);
+  const [gifts, setGifts] = useState<ImpactCity[]>([]);
 
   // Only layer backed by the API — the others still read the static mock in
   // _components/data.ts.
@@ -55,6 +59,9 @@ export default function CartePage() {
     fetchNurseryMapPoints()
       .then(setNurseries)
       .catch(() => setNurseries([]));
+    fetchGiftMapPoints()
+      .then(setGifts)
+      .catch(() => setGifts([]));
   }, []);
 
   const totalPlants = pointsDistribution.reduce((s, d) => s + d.plantsDistribues, 0);
@@ -121,7 +128,12 @@ export default function CartePage() {
       {/* Map + sidebar */}
       <div className="flex flex-1 gap-4 overflow-hidden min-h-0">
         <div className="flex-1 overflow-hidden rounded-xl border border-border">
-          <CarteMap communesAttribute={communesAttribute} layerVisibility={layerVisibility} nurseries={nurseries} />
+          <CarteMap
+            communesAttribute={communesAttribute}
+            layerVisibility={layerVisibility}
+            nurseries={nurseries}
+            gifts={gifts}
+          />
         </div>
 
         <aside className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto">
