@@ -19,8 +19,8 @@ defmodule Repousse.Impact.SheetImportTest do
     assert Enum.count(trees, &(&1.tracked == false)) == 2
     assert Enum.count(trees, &(&1.tracked == true)) == 1
     refute Enum.any?(trees, &(&1.species == nil and &1.quantity == 12))
-    assert Enum.any?(trees, &(&1.species == "Fruitiers" and &1.quantity == 12 and &1.city == "Nantes"))
-    assert Enum.any?(trees, &(&1.species == "Noisetier" and &1.tracked == false))
+    assert Enum.any?(trees, &(&1.species == "Fruitiers" and &1.quantity == 12 and &1.city == "Nantes" and &1.plant_category == "fruitiers"))
+    assert Enum.any?(trees, &(&1.species == "Noisetier" and &1.plant_category == nil and &1.tracked == false))
     assert Enum.any?(trees, &(&1.species == "Chêne" and &1.tracked == true and &1.campaign_year == 2027))
   end
 

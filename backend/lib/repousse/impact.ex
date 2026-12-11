@@ -8,7 +8,7 @@ defmodule Repousse.Impact do
   alias Repousse.Accounts
   alias Repousse.Accounts.User
   alias Repousse.Distributions.Reservation
-  alias Repousse.Impact.{GivenTree, Hedge, ProjectPlanting, TreeReport}
+  alias Repousse.Impact.{Carbon, CommuneGeocoder, GivenTree, Hedge, ProjectPlanting, TreeReport}
   alias Repousse.Projects
   alias Repousse.Repo
 
@@ -22,6 +22,10 @@ defmodule Repousse.Impact do
     survival =
       Repo.one(from h in Hedge, where: not is_nil(h.survival_rate), select: avg(h.survival_rate))
 
+    carbon = Carbon.estimate(carbon_rows())
+    locate_communes()
+    unplaced = unplaced_communes()
+
     %{
       trees_given: recorded + sheet,
       sheet_untracked: untracked,
@@ -29,11 +33,90 @@ defmodule Repousse.Impact do
       hedge_count: hedge_count,
       mean_survival_rate: round_avg(survival),
       tree_reports: Repo.aggregate(TreeReport, :count, :id),
-      estimated_kg: nil,
+      estimated_kg: round(carbon.annual_tonnes * 1000),
+      co2_annual_tonnes: carbon.annual_tonnes,
+      co2_lifetime_tonnes: carbon.lifetime_tonnes,
+      communes_unplaced: unplaced,
       cities: cities(),
       note:
-        "Les arbres du tableur jusqu'à fin 2026 sont sans suivi. À partir de 2027, ils sont suivis. Le coefficient CO₂ Citizing n'est pas dans ces fichiers."
+        "CO₂ Citizing, survie supposée de 100 %. Petits fruitiers et fruitiers sur 30 ans, arbustes sur 20 ans, arbres sur 100 ans. Les dons historiques sont placés au centre de la commune."
     }
+  end
+
+  def map_gifts do
+    locate_communes()
+
+    Repo.all(
+      from t in GivenTree,
+        where: not is_nil(t.lat) and not is_nil(t.lng) and not is_nil(t.city),
+        group_by: [t.city, t.postal_code, t.lat, t.lng],
+        select: %{city: t.city, postal_code: t.postal_code, lat: t.lat, lng: t.lng, quantity: sum(t.quantity)},
+        order_by: [desc: sum(t.quantity)]
+    )
+    |> Enum.map(&Map.update!(&1, :quantity, fn qty -> to_int(qty) end))
+  end
+
+  def locate_communes(limit \\ 40) do
+    pairs =
+      Repo.all(
+        from t in GivenTree,
+          where: is_nil(t.lat) and not is_nil(t.city) and t.city != "",
+          distinct: true,
+          select: {t.city, t.postal_code},
+          limit: ^limit
+      )
+
+    Enum.each(pairs, fn {city, postal_code} ->
+      case CommuneGeocoder.locate(city, postal_code) do
+        {:ok, %{lat: lat, lng: lng}} -> save_commune(city, postal_code, lat, lng)
+        _ -> :ok
+      end
+    end)
+
+    :ok
+  end
+
+  defp carbon_rows do
+    gifts =
+      Repo.all(
+        from t in GivenTree,
+          select: %{quantity: t.quantity, label: fragment("coalesce(?, ?)", t.plant_category, t.species)}
+      )
+
+    plantings =
+      Repo.all(
+        from p in ProjectPlanting,
+          left_join: taxon in assoc(p, :taxon),
+          left_join: category in assoc(taxon, :category),
+          select: %{quantity: p.quantity, label: fragment("coalesce(?, ?)", category.name, taxon.common_name)}
+      )
+
+    gifts ++ plantings
+  end
+
+  defp unplaced_communes do
+    Repo.one(
+      from t in GivenTree,
+        where: is_nil(t.lat) and not is_nil(t.city) and t.city != "",
+        select: count(t.id)
+    ) || 0
+  end
+
+  defp save_commune(city, postal_code, lat, lng) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    query =
+      from t in GivenTree,
+        where: t.city == ^city and is_nil(t.lat)
+
+    query =
+      if is_binary(postal_code) and postal_code != "" do
+        from t in query, where: t.postal_code == ^postal_code
+      else
+        from t in query, where: is_nil(t.postal_code) or t.postal_code == ""
+      end
+
+    Repo.update_all(query, set: [lat: lat, lng: lng, updated_at: now])
   end
 
   def cities do

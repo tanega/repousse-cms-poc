@@ -8,6 +8,7 @@ defmodule Repousse.Impact.GivenTree do
   schema "given_trees" do
     field :quantity, :integer
     field :species, :string
+    field :plant_category, :string
     field :campaign, :string
     field :campaign_year, :integer
     field :tracked, :boolean, default: false
@@ -26,6 +27,7 @@ defmodule Repousse.Impact.GivenTree do
     |> cast(attrs, [
       :quantity,
       :species,
+      :plant_category,
       :campaign,
       :campaign_year,
       :tracked,

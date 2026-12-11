@@ -18,13 +18,12 @@ defmodule RepousseWeb.Admin.HelloassoController do
       {:ok, result} ->
         json(conn, %{data: result})
 
-      {:error, :not_configured} ->
-        conn
-        |> put_status(:service_unavailable)
-        |> json(%{error: "Les identifiants API HelloAsso ne sont pas configurés sur le serveur."})
-
       {:error, reason} ->
-        conn |> put_status(:bad_gateway) |> json(%{error: "HelloAsso n'a pas répondu (#{inspect(reason)})."})
+        status = if reason == :not_configured, do: :service_unavailable, else: :bad_gateway
+
+        conn
+        |> put_status(status)
+        |> json(%{error: Helloasso.explain_error(reason)})
     end
   end
 end
