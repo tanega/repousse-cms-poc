@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useForm } from "@tanstack/react-form";
-import { Bell, CircleUser, Home, Layers, Settings2, TreePine, Upload, Users } from "lucide-react";
+import { Bell, CircleUser, Home, KeyRound, Layers, Settings2, TreePine, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import * as z from "zod";
 
+import { HankoProfile } from "@/components/auth/hanko-profile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,10 +40,11 @@ const accountFormSchema = z.object({
   last_name: z.string().trim().min(1, "Le nom est requis"),
 });
 
-type SettingsTab = "account" | "profile" | "engagements" | "notifications";
+type SettingsTab = "account" | "security" | "profile" | "engagements" | "notifications";
 
 const navItems: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
   { id: "account", label: "Compte", icon: <Settings2 className="size-4" /> },
+  { id: "security", label: "Connexion et sécurité", icon: <KeyRound className="size-4" /> },
   { id: "profile", label: "Profil", icon: <CircleUser className="size-4" /> },
   { id: "engagements", label: "Mes rôles dans l'asso", icon: <Layers className="size-4" /> },
   { id: "notifications", label: "Notifications", icon: <Bell className="size-4" /> },
@@ -86,6 +88,7 @@ export default function SettingsPage() {
         {/* Content */}
         <div className="flex-1 min-w-0">
           {activeTab === "account" && <AccountSection />}
+          {activeTab === "security" && <SecuritySection />}
           {activeTab === "profile" && <ProfileSection />}
           {activeTab === "engagements" && <EngagementsSection />}
           {activeTab === "notifications" && <NotificationsSection />}
@@ -265,6 +268,18 @@ function AccountSection() {
           )}
         </form.Subscribe>
       </form>
+    </div>
+  );
+}
+
+function SecuritySection() {
+  return (
+    <div>
+      <SectionHeader
+        title="Connexion et sécurité"
+        description="Vous vous connectez avec un code reçu par e-mail. Si vous préférez, ajoutez ici un mot de passe ou une protection supplémentaire. C'est facultatif."
+      />
+      <HankoProfile />
     </div>
   );
 }
