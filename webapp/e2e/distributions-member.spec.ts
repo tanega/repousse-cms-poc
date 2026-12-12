@@ -76,18 +76,24 @@ test.describe("Member distributions — browse, reserve, cancel, waitlist", () =
     await page.getByText(event.title).click();
 
     await expect(page.getByRole("heading", { name: event.title })).toBeVisible();
-    const stockRow = page
-      .locator("div", { hasText: taxon.common_name })
-      .filter({ has: page.locator('input[type="number"]') })
-      .last();
-    await expect(stockRow.getByText("30 disponibles")).toBeVisible();
 
-    // Reserve: pick the first créneau, the fixture projet, and a quantity.
+    // Step 1 of 3: the créneau.
     await page.getByRole("radio").first().check();
+    await page.getByRole("button", { name: "Continuer" }).click();
+
+    // Step 2 of 3: the plants, with what is left and +/- buttons.
+    const stockRow = page.getByRole("listitem").filter({ hasText: taxon.common_name });
+    await expect(stockRow.getByText("30 disponibles")).toBeVisible();
+    const onePlantMore = stockRow.getByRole("button", { name: `Un ${taxon.common_name} de plus` });
+    await onePlantMore.click();
+    await onePlantMore.click();
+    await expect(stockRow.locator('input[type="number"]')).toHaveValue("2");
+    await page.getByRole("button", { name: "Continuer" }).click();
+
+    // Step 3 of 3: check, pick the fixture projet, confirm.
     await page.getByRole("combobox").click();
     await page.getByRole("option", { name: project.name }).click();
-    await stockRow.locator('input[type="number"]').fill("2");
-    await page.getByRole("button", { name: "Réserver" }).click();
+    await page.getByRole("button", { name: "Confirmer ma réservation" }).click();
 
     // "Ma réservation" replaces the form and reflects what was booked.
     await expect(page.getByText("Ma réservation", { exact: true })).toBeVisible();

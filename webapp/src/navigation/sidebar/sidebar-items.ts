@@ -45,6 +45,8 @@ export interface NavSubItem {
   minRole?: UserRole;
   /** Engagement profile required to see this item. Omit for every member. */
   requiresProfile?: ProfileType;
+  /** Only for members an admin lets record handovers (`handover_volunteer`). */
+  requiresHandover?: boolean;
 }
 
 interface NavItemBase {
@@ -60,6 +62,8 @@ interface NavItemBase {
   hiddenFromMinRole?: UserRole;
   /** Engagement profile required to see this item. Omit for every member. */
   requiresProfile?: ProfileType;
+  /** Only for members an admin lets record handovers (`handover_volunteer`). */
+  requiresHandover?: boolean;
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -87,7 +91,7 @@ export const sidebarItems: NavGroup[] = [
       {
         id: "me",
         title: "Accueil",
-        url: "/membres/me",
+        url: "/espace",
         icon: Home,
         hiddenFromMinRole: "admin",
       },
@@ -118,6 +122,15 @@ export const sidebarItems: NavGroup[] = [
         url: "/mes-projets",
         icon: TreePine,
         requiresProfile: "adoptant",
+      },
+      {
+        // Admins have their own entry under Administration.
+        id: "remise-benevole",
+        title: "Remise du jour",
+        url: "/remise",
+        icon: ClipboardCheck,
+        requiresHandover: true,
+        hiddenFromMinRole: "admin",
       },
     ],
   },
@@ -412,6 +425,7 @@ export function filterNavByAccess(
   groups: NavGroup[],
   role: UserRole | undefined,
   profiles: ProfileType[] | undefined,
+  canHandover = false,
 ): NavGroup[] {
   return groups
     .map((group) => ({
@@ -420,7 +434,8 @@ export function filterNavByAccess(
         (item) =>
           (!item.minRole || (role && hasMinRole(role, item.minRole))) &&
           (!item.hiddenFromMinRole || !role || !hasMinRole(role, item.hiddenFromMinRole)) &&
-          (!item.requiresProfile || (profiles ?? []).includes(item.requiresProfile)),
+          (!item.requiresProfile || (profiles ?? []).includes(item.requiresProfile)) &&
+          (!item.requiresHandover || canHandover),
       ),
     }))
     .filter((group) => group.items.length > 0);

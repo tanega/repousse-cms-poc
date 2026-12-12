@@ -53,6 +53,8 @@ export interface CurrentUser {
   role: UserRole;
   status: UserStatus;
   taxon_editor: boolean;
+  /** Set by an admin: may record the day's handovers (Remise du jour). */
+  handover_volunteer: boolean;
   avatar_url: string | null;
   profile_visibility: ProfileVisibility;
   adhesion_active: boolean;

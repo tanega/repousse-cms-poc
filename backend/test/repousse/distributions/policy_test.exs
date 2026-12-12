@@ -20,6 +20,23 @@ defmodule Repousse.Distributions.PolicyTest do
     end
   end
 
+  describe ":record_handover" do
+    test "admins and members flagged handover_volunteer may record handovers" do
+      admin = build(:user, role: :admin)
+      helper = build(:user, role: :member, handover_volunteer: true)
+
+      assert :ok = Bodyguard.permit(Policy, :record_handover, admin, %{})
+      assert :ok = Bodyguard.permit(Policy, :record_handover, helper, %{})
+    end
+
+    test "the self-service volunteer profile alone does not allow recording handovers" do
+      member = insert(:user, role: :member, handover_volunteer: false)
+      insert(:user_profile, user: member, profile_type: :volunteer)
+
+      assert {:error, :unauthorized} = Bodyguard.permit(Policy, :record_handover, member, %{})
+    end
+  end
+
   describe ":reserve / :join_waitlist" do
     # epic-02 US-AUTH-04: suspended/lapsed membership is read-only —
     # reservations and waitlist joins are blocked.

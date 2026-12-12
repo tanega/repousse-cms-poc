@@ -493,6 +493,11 @@ defmodule Repousse.Accounts do
     user |> User.taxon_editor_changeset(taxon_editor?) |> Repo.update()
   end
 
+  @doc "Admin grant: lets a member record handovers on distribution day."
+  def set_handover_volunteer(%User{} = user, handover_volunteer?) when is_boolean(handover_volunteer?) do
+    user |> User.handover_volunteer_changeset(handover_volunteer?) |> Repo.update()
+  end
+
   # ── Private helpers ────────────────────────────────────────────────────────
 
   defp maybe_filter_status(query, nil), do: query

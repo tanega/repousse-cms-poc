@@ -139,6 +139,30 @@ defmodule RepousseWeb.Admin.UserController do
     end
   end
 
+  operation :update_handover_volunteer,
+    summary: "Allow or stop a member recording distribution handovers (admin)",
+    parameters: [id: [in: :path, type: :string, description: "User ID"]],
+    request_body:
+      {"Grant", "application/json",
+       %OpenApiSpex.Schema{
+         type: :object,
+         properties: %{handover_volunteer: %OpenApiSpex.Schema{type: :boolean}}
+       }},
+    responses: [ok: API.object(UserSchema, "Updated user")]
+
+  def update_handover_volunteer(conn, %{"id" => id, "handover_volunteer" => granted?}) when is_boolean(granted?) do
+    current_user = conn.assigns.current_user
+
+    with :ok <- Bodyguard.permit(Policy, :manage_users, current_user, %{}) do
+      user = Accounts.get_user!(id)
+
+      with {:ok, updated} <- Accounts.set_handover_volunteer(user, granted?),
+           do: json(conn, %{data: Accounts.preload_profiles(updated)})
+    end
+  end
+
+  def update_handover_volunteer(_conn, _params), do: {:error, "handover_volunteer must be true or false"}
+
   defp maybe_assign_role(user, :member), do: {:ok, user}
   defp maybe_assign_role(user, role), do: Accounts.assign_role(user, role)
 
