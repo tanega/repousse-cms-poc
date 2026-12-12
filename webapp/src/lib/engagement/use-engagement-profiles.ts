@@ -24,6 +24,13 @@ const TO_LABEL: Record<ProfileType, EngagementProfileId> = {
   host_family: "Famille d'accueil",
 };
 
+/** What members read: "Bénévole" stays the internal id, "Adhérent·e" is the word used everywhere on screen. */
+export const ENGAGEMENT_PROFILE_LABELS: Record<EngagementProfileId, string> = {
+  Bénévole: "Adhérent·e",
+  Adoptant: "Adoptant",
+  "Famille d'accueil": "Famille d'accueil",
+};
+
 export function toProfileType(id: EngagementProfileId): ProfileType {
   return TO_PROFILE_TYPE[id];
 }

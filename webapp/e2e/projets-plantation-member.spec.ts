@@ -42,6 +42,6 @@ test.describe("Member projets de plantation — browse and dashboard (US-PROJET-
 
   test("a private project the member doesn't belong to is not accessible", async ({ page }) => {
     await page.goto("/projets-plantation/arbres-fruitiers-jardin-camille");
-    await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
   });
 });

@@ -37,9 +37,9 @@ export interface DistributionStock {
 export const EVENT_STATUSES: EventStatus[] = ["draft", "published", "closed"];
 
 export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
-  draft: "Brouillon",
-  published: "Publié",
-  closed: "Clôturé",
+  draft: "Pas encore publiée",
+  published: "Publiée",
+  closed: "Terminée",
 };
 
 export const EVENT_STATUS_COLORS: Record<EventStatus, string> = {

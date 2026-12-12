@@ -45,15 +45,15 @@ async function loginWithPasscode(page: Page, email: string): Promise<void> {
   await page.waitForTimeout(500);
   await continueButton.click();
 
-  // The method-selection step ("Code d'accès" / "Mot de passe" / "Clé
-  // d'identification") only renders when the account has more than one
+  // The method-selection step ("Recevoir un code par e-mail" / "Mot de passe" /
+  // "Clé d'identification") only renders when the account has more than one
   // login method, and can transition to the passcode step on its own —
   // poll and re-query fresh each iteration rather than awaiting a single
   // .click() on a locator that may detach mid-wait.
   const firstDigit = hankoAuth.getByRole("textbox", { name: "passcode-digit-1" });
   for (let i = 0; i < 20; i++) {
     if (await firstDigit.isVisible().catch(() => false)) break;
-    const codeMethod = hankoAuth.getByText("Code d'accès", { exact: true });
+    const codeMethod = hankoAuth.getByText("Recevoir un code par e-mail", { exact: true });
     if (await codeMethod.isVisible().catch(() => false)) {
       await codeMethod.click().catch(() => {});
     }
@@ -82,7 +82,7 @@ async function loginWithPasscode(page: Page, email: string): Promise<void> {
   }
 
   for (let i = 0; i < 10; i++) {
-    if (/\/(dashboard|admin)/.test(page.url())) break;
+    if (/\/(dashboard|admin|membres)/.test(page.url())) break;
     await page.waitForTimeout(1000);
     const passer = hankoAuth.getByText("Passer", { exact: true });
     if ((await passer.count()) > 0) {
@@ -90,8 +90,8 @@ async function loginWithPasscode(page: Page, email: string): Promise<void> {
     }
   }
 
-  // Admins land on /admin/adherents, members on /dashboard/me.
-  await expect(page).toHaveURL(/\/(dashboard|admin)/, { timeout: 15_000 });
+  // /dashboard routes by role: admins land on /admin/impact, members on /membres/me.
+  await expect(page).toHaveURL(/\/(dashboard|admin|membres)/, { timeout: 15_000 });
 }
 
 setup("authenticate as admin", async ({ page }) => {

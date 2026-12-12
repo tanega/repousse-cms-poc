@@ -109,7 +109,7 @@ function NotificationRow({ notification: n, onOpen }: { notification: AppNotific
       <div className="min-w-0 space-y-0.5">
         <p className="font-medium text-sm leading-snug">{n.title}</p>
         {n.body && <p className="text-muted-foreground text-xs">{n.body}</p>}
-        <p className="text-muted-foreground text-[11px]">{dateFormat.format(new Date(n.inserted_at))}</p>
+        <p className="text-muted-foreground text-xs">{dateFormat.format(new Date(n.inserted_at))}</p>
       </div>
     </div>
   );

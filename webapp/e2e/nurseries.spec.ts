@@ -20,7 +20,7 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
       await page.getByRole("button", { name: "Profil", exact: true }).click();
       await expect(page.getByRole("switch", { name: "Profil public" })).not.toBeChecked();
 
-      await page.getByRole("button", { name: "Profils d'engagement" }).click();
+      await page.getByRole("button", { name: "Mes rôles dans l'asso" }).click();
       const card = page.locator('[data-slot="card"]').filter({ hasText: "Famille d'accueil" }).last();
 
       // Start from "not a host family" so the request flow is actually exercised
@@ -88,7 +88,7 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
       await expect(page.getByText(/Votre demande est acceptée : Famille d'accueil/).first()).toBeVisible();
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: "Profils d'engagement" }).click();
+      await page.getByRole("button", { name: "Mes rôles dans l'asso" }).click();
       await expect(page.getByRole("button", { name: "Désactiver" }).last()).toBeVisible();
 
       // The hosting-details form only renders once the profile is active.

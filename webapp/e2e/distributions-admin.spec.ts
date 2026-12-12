@@ -34,13 +34,13 @@ test.describe("Admin distributions — create, publish, edit, delete", () => {
     await timeInputs.nth(1).fill("11:00");
     await page.getByRole("button", { name: "Créer l'événement" }).click();
 
-    // Redirects to the detail page in Brouillon.
+    // Redirects to the detail page, not yet published.
     await expect(page.getByRole("heading", { name: "Test distribution e2e" })).toBeVisible();
-    await expect(page.getByText("Brouillon")).toBeVisible();
+    await expect(page.getByText("Pas encore publiée", { exact: true })).toBeVisible();
 
     // Publish from the detail page.
     await page.getByRole("button", { name: "Publier" }).click();
-    await expect(page.getByText("Publié")).toBeVisible();
+    await expect(page.getByText("Publiée", { exact: true })).toBeVisible();
 
     // Edit — change the title, confirm it's reflected back on detail.
     await page.getByRole("link", { name: "Modifier" }).click();

@@ -268,7 +268,7 @@ function PlantLines({ field, taxa }: { field: PlantsField; taxa: Taxon[] }) {
             <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
               <span className="truncate">{name}</span>
               {!line.taxon_id && (
-                <Badge variant="outline" className="shrink-0 text-[10px] text-amber-600 dark:text-amber-400">
+                <Badge variant="outline" className="shrink-0 text-amber-600 text-xs dark:text-amber-400">
                   En attente de validation
                 </Badge>
               )}

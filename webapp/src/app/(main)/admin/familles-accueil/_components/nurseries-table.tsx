@@ -107,7 +107,7 @@ export function NurseriesTable({
                   <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
                     {nursery.address ?? "Adresse non renseignée"}
                     {!locatedOnMap && (
-                      <Badge variant="outline" className="gap-1 px-1.5 py-0 font-normal text-[11px]">
+                      <Badge variant="outline" className="gap-1 px-1.5 py-0 font-normal text-xs">
                         <MapPinOff className="size-3" />
                         non localisée
                       </Badge>

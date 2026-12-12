@@ -44,7 +44,7 @@ type SettingsTab = "account" | "profile" | "engagements" | "notifications";
 const navItems: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
   { id: "account", label: "Compte", icon: <Settings2 className="size-4" /> },
   { id: "profile", label: "Profil", icon: <CircleUser className="size-4" /> },
-  { id: "engagements", label: "Profils d'engagement", icon: <Layers className="size-4" /> },
+  { id: "engagements", label: "Mes rôles dans l'asso", icon: <Layers className="size-4" /> },
   { id: "notifications", label: "Notifications", icon: <Bell className="size-4" /> },
 ];
 
@@ -387,6 +387,13 @@ const engagementProfiles: EngagementProfile[] = [
   },
 ];
 
+/** Adoptant is switched on at once; Famille d'accueil waits for the team's approval. */
+function joinedMessage(id: EngagementProfileId): string | undefined {
+  if (id === "Bénévole") return undefined;
+  if (id === "Adoptant") return "C'est fait : vous pouvez réserver des plants aux distributions.";
+  return "Demande envoyée à l'équipe de l'association.";
+}
+
 function EngagementsSection() {
   const { isActive, join, deactivate, cancelRequest, statusOf, rejectionReasonOf, isPending } = useEngagementProfiles();
   // Famille d'accueil can't be requested blind: the member fills in their hosting details first.
@@ -405,8 +412,8 @@ function EngagementsSection() {
   return (
     <div>
       <SectionHeader
-        title="Profils d'engagement"
-        description="Choisissez vos profils pour adapter votre expérience à votre engagement au sein de l'association."
+        title="Mes rôles dans l'asso"
+        description="Choisissez comment vous participez à l'association. Vous pouvez changer d'avis à tout moment."
       />
       <div className="space-y-4">
         {engagementProfiles.filter((profile) => profile.id !== "Bénévole").map((profile) => {
@@ -437,31 +444,31 @@ function EngagementsSection() {
                         {active ? (
                           <Badge
                             variant="outline"
-                            className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 text-[10px] dark:text-emerald-400"
+                            className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 text-xs dark:text-emerald-400"
                           >
                             Actif
                           </Badge>
                         ) : awaiting ? (
                           <Badge
                             variant="outline"
-                            className="border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400"
+                            className="border-amber-500/20 bg-amber-500/10 text-amber-600 text-xs dark:text-amber-400"
                           >
                             En attente de validation
                           </Badge>
                         ) : status === "rejected" ? (
                           <Badge
                             variant="outline"
-                            className="border-destructive/20 bg-destructive/10 text-[10px] text-destructive"
+                            className="border-destructive/20 bg-destructive/10 text-destructive text-xs"
                           >
                             Demande refusée
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          <Badge variant="outline" className="text-muted-foreground text-xs">
                             Inactif
                           </Badge>
                         )}
                         {profile.isDefault && (
-                          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          <Badge variant="outline" className="text-muted-foreground text-xs">
                             Par défaut
                           </Badge>
                         )}
@@ -484,7 +491,7 @@ function EngagementsSection() {
                         }
                         void run(
                           () => (active ? deactivate(profile.id) : join(profile.id)),
-                          !active && profile.id !== "Bénévole" ? "Demande envoyée aux administrateurs." : undefined,
+                          active ? undefined : joinedMessage(profile.id),
                         );
                       }}
                     >
