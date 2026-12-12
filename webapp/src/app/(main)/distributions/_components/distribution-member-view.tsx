@@ -6,7 +6,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { useLiveQuery } from "@tanstack/react-db";
-import { CalendarDays, CheckCircle2, Clock, Mail, MapPin, Sprout, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Mail,
+  MapPin,
+  Minus,
+  Plus,
+  Sprout,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { type GuestIdentity, GuestIdentityStep } from "@/components/guest-account/guest-identity-step";
@@ -27,11 +40,11 @@ import {
   joinWaitlist,
 } from "@/lib/api/reservations";
 import { fetchPublicTaxa } from "@/lib/api/taxa";
-import { floriscopeUrl } from "@/lib/floriscope";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { useHankoSession } from "@/lib/auth/use-hanko-session";
+import { floriscopeUrl } from "@/lib/floriscope";
 import { cn } from "@/lib/utils";
-import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS } from "@/types/distribution";
+import { type DistributionSlot, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, formatSlotTime } from "@/types/distribution";
 import type { Reservation } from "@/types/reservation";
 import type { Taxon } from "@/types/taxon";
 
@@ -46,6 +59,15 @@ import { ProjectSelectOrCreate } from "./project-select-or-create";
 
 type GuestStep = "identite" | "confirmation" | "projet" | "reservation";
 
+/** The reservation itself, for members and guests alike: one decision per screen. */
+type ReserveStep = "creneau" | "plants" | "verifier";
+
+const RESERVE_STEPS: { id: ReserveStep; title: string }[] = [
+  { id: "creneau", title: "Choisissez votre créneau" },
+  { id: "plants", title: "Choisissez vos plants" },
+  { id: "verifier", title: "Vérifiez et confirmez" },
+];
+
 const STEPPER_STEPS: StepperStep[] = [
   { id: "identite", label: "Coordonnées", description: "E-mail et compte", icon: <UserRound className="size-4" /> },
   { id: "projet", label: "Projet", description: "Sélection ou création", icon: <Sprout className="size-4" /> },
@@ -56,6 +78,8 @@ const STEPPER_STEPS: StepperStep[] = [
     icon: <CalendarDays className="size-4" />,
   },
 ];
+
+const HELLOASSO_URL = "https://www.helloasso.com/associations/repousse";
 
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
@@ -70,6 +94,12 @@ function canCancelSlot(date: string, startTime: string, now: Date = new Date()):
   const slotStart = new Date(`${date}T${startTime}`);
   const deadline = new Date(slotStart.getTime() - CANCEL_DEADLINE_HOURS * 60 * 60 * 1000);
   return now < deadline;
+}
+
+/** "Samedi 19 décembre 2026": capitalised here, CSS ::first-letter skips inline text. */
+function slotDay(slot: Pick<DistributionSlot, "date">) {
+  const day = dateFormatter.format(new Date(`${slot.date}T00:00:00`));
+  return day.charAt(0).toUpperCase() + day.slice(1);
 }
 
 export function DistributionMemberView({ slug }: { slug: string }) {
@@ -92,16 +122,18 @@ export function DistributionMemberView({ slug }: { slug: string }) {
   const [justAuthenticated, setJustAuthenticated] = useState(false);
   const { user } = useCurrentUser();
   const authed = isAuthenticated === true || justAuthenticated;
-  const membershipBlocksReserve = Boolean(authed && user && !user.adhesion_active);
-  const projectBlocksReserve = Boolean(
-    authed && user && projects && !projects.some((project) => !project.archived_at && project.owner_id === user.id),
+  const ownProjects = useMemo(
+    () => (user ? (projects ?? []).filter((project) => !project.archived_at && project.owner_id === user.id) : []),
+    [projects, user],
   );
-  // Guests go through a 3-step wizard (identité → projet → réservation);
-  // signed-in members (and the not-yet-resolved null state) keep the
-  // single-page form with the project field inline, per the e2e contract.
+  const membershipBlocksReserve = Boolean(authed && user && !user.adhesion_active);
+  const projectBlocksReserve = Boolean(authed && user && projects && ownProjects.length === 0);
+  // Guests go through identité → projet first; then everyone books in the
+  // same three screens (créneau → plants → vérifier).
   const showWizard = isAuthenticated === false && !justAuthenticated;
 
   const [step, setStep] = useState<GuestStep>("reservation");
+  const [reserveStep, setReserveStep] = useState<ReserveStep>("creneau");
   const [guestIdentity, setGuestIdentity] = useState<GuestIdentity | null>(null);
   const [slotId, setSlotId] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -114,6 +146,11 @@ export function DistributionMemberView({ slug }: { slug: string }) {
   useEffect(() => {
     if (isAuthenticated === false) setStep("identite");
   }, [isAuthenticated]);
+
+  // Most members have a single project: pick it for them.
+  useEffect(() => {
+    if (!showWizard && !projectId && ownProjects.length === 1) setProjectId(ownProjects[0].id);
+  }, [showWizard, projectId, ownProjects]);
 
   useEffect(() => {
     if (!authed || !eventId) return;
@@ -136,6 +173,10 @@ export function DistributionMemberView({ slug }: { slug: string }) {
       // "check your e-mail" confirmation used by the public project form.
       setStep("confirmation");
     }
+  }
+
+  function taxonLabel(taxonId: string) {
+    return (taxa ?? []).find((t) => t.id === taxonId)?.common_name ?? "Plant";
   }
 
   function taxonName(taxonId: string) {
@@ -177,14 +218,14 @@ export function DistributionMemberView({ slug }: { slug: string }) {
   const isActive = reservation && (reservation.status === "confirmed" || reservation.status === "validated");
   const reservedSlot = reservation ? (slots ?? []).find((s) => s.id === reservation.slot_id) : null;
   const canCancelActive = reservedSlot ? canCancelSlot(reservedSlot.date, reservedSlot.start_time) : true;
+  const chosenSlot = (slots ?? []).find((s) => s.id === slotId) ?? null;
 
   const selectedLines = Object.entries(quantities).filter(([, qty]) => qty > 0);
-  const canReserve =
-    !isClosed && !!slotId && !!projectId && selectedLines.length > 0 && !submitting && !membershipBlocksReserve && !projectBlocksReserve;
-
-  let reserveButtonLabel = "Réserver";
-  if (submitting) reserveButtonLabel = "Réservation…";
-  else if (showWizard) reserveButtonLabel = "Valider ma réservation";
+  const totalPlants = selectedLines.reduce((sum, [, qty]) => sum + qty, 0);
+  const blocked = membershipBlocksReserve || projectBlocksReserve;
+  const canReserve = !isClosed && !!slotId && !!projectId && selectedLines.length > 0 && !submitting && !blocked;
+  const showReservation = !isActive && !isClosed && reservation?.status !== "cancelled";
+  const reserveIndex = RESERVE_STEPS.findIndex((s) => s.id === reserveStep);
 
   async function handleReserve() {
     if (!canReserve) return;
@@ -195,14 +236,15 @@ export function DistributionMemberView({ slug }: { slug: string }) {
         return { stock_id: stockId, qty, taxon_id: stock?.taxon_id ?? "" };
       });
       await createReservation(eventId, { slot_id: slotId, project_id: projectId, items });
-      toast.success("Réservation confirmée.");
+      toast.success("C'est réservé !");
       setReservation(await fetchMyReservation(eventId));
       await queryClient.invalidateQueries({ queryKey: ["public-distribution-stocks", eventId] });
       setQuantities({});
       setSlotId("");
       setStep("reservation");
+      setReserveStep("creneau");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Échec de la réservation.");
+      toast.error(err instanceof Error ? err.message : "La réservation n'a pas pu être enregistrée.");
     } finally {
       setSubmitting(false);
     }
@@ -277,52 +319,69 @@ export function DistributionMemberView({ slug }: { slug: string }) {
       )}
 
       {isActive && reservation && (
-        <Card>
+        <Card className="border-2 border-primary/60">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CheckCircle2 className="size-4 text-green-600" />
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <CheckCircle2 className="size-5 text-green-600" aria-hidden="true" />
               Ma réservation
             </CardTitle>
+            <CardDescription>
+              {reservation.status === "validated"
+                ? "Vos arbres ont été remis. Bonne plantation !"
+                : "C'est réservé. Voici ce qu'il faut retenir."}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            {reservedSlot && (
-              <div className="flex items-start gap-2">
-                <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <div className="font-medium capitalize">{dateFormatter.format(new Date(reservedSlot.date))}</div>
-                  <div className="text-muted-foreground text-xs">
-                    {reservedSlot.start_time} – {reservedSlot.end_time} · {reservedSlot.location_name}
-                  </div>
-                </div>
-              </div>
-            )}
-            <p>
-              Vos repousses ont bien été réservées. Il peut arriver qu'il y ait des modifications de dernières minutes
-              dans les approvisionnements, les quantités peuvent être revues à la baisse. Ces repousses bien que
-              gratuites sont le fruit de beaucoup d'heures de travail bénévole : n'hésitez pas à remercier les bénévoles
-              et à nous aider. Nous comptons sur vous pour être ponctuels et nous signaler toute annulation.
-            </p>
-            {reservedSlot?.address && <p>Rendez-vous : {reservedSlot.address}</p>}
-            <Separator />
-            <div className="space-y-1">
-              {reservation.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between">
-                  <span>{taxonName(item.taxon_id)}</span>
-                  <span className="font-medium tabular-nums">{item.reserved_qty}</span>
-                </div>
-              ))}
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Projet de plantation</span>
-              <span className="font-medium text-foreground">{projectName(reservation.project_id)}</span>
-            </div>
+          <CardContent className="space-y-4">
+            <dl className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+              {reservedSlot && (
+                <>
+                  <dt className="font-semibold">Quand</dt>
+                  <dd>
+                    {slotDay(reservedSlot)}, de {formatSlotTime(reservedSlot.start_time)} à{" "}
+                    {formatSlotTime(reservedSlot.end_time)}
+                  </dd>
+                  <dt className="font-semibold">Où</dt>
+                  <dd>
+                    {reservedSlot.location_name}
+                    {reservedSlot.address ? `, ${reservedSlot.address}` : ""}
+                  </dd>
+                </>
+              )}
+              <dt className="font-semibold">Vos plants</dt>
+              <dd>
+                <ul className="space-y-1">
+                  {reservation.items.map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-3">
+                      <span>{taxonName(item.taxon_id)}</span>
+                      <span className="font-semibold tabular-nums">{item.reserved_qty}</span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+              <dt className="font-semibold">Projet</dt>
+              <dd>{projectName(reservation.project_id)}</dd>
+            </dl>
             {reservation.status === "confirmed" && (
               <>
                 <Separator />
+                <div className="space-y-2">
+                  <p className="font-semibold">À savoir</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    <li>Venez pendant votre créneau.</li>
+                    <li>
+                      Il arrive que les quantités baissent au dernier moment, selon les arrivages. Merci de votre
+                      compréhension.
+                    </li>
+                    <li>
+                      Ces plants sont gratuits grâce à de nombreuses heures de travail bénévole : un merci aux bénévoles
+                      fait toujours plaisir.
+                    </li>
+                    <li>Un empêchement ? Annulez ci-dessous jusqu'à 48 h avant votre créneau.</li>
+                  </ul>
+                </div>
                 <Button
                   variant="destructive"
-                  size="sm"
+                  size="lg"
                   className="w-full"
                   disabled={!canCancelActive}
                   onClick={handleCancel}
@@ -330,8 +389,9 @@ export function DistributionMemberView({ slug }: { slug: string }) {
                   Annuler ma réservation
                 </Button>
                 {!canCancelActive && (
-                  <p className="text-center text-muted-foreground text-xs">
-                    Annulation possible jusqu'à 48h avant le créneau réservé.
+                  <p className="text-center text-muted-foreground text-sm">
+                    L'annulation en ligne n'est plus possible à moins de 48 h du créneau. Prévenez l'équipe
+                    {event.general_contact ? ` : ${event.general_contact}` : "."}
                   </p>
                 )}
               </>
@@ -340,11 +400,9 @@ export function DistributionMemberView({ slug }: { slug: string }) {
         </Card>
       )}
 
-      {!isActive && !isClosed && reservation?.status !== "cancelled" && showWizard && (
-        <StepperHeader steps={STEPPER_STEPS} activeId={step} />
-      )}
+      {showReservation && showWizard && <StepperHeader steps={STEPPER_STEPS} activeId={step} />}
 
-      {!isActive && !isClosed && reservation?.status !== "cancelled" && showWizard && step === "identite" && (
+      {showReservation && showWizard && step === "identite" && (
         <GuestIdentityStep
           description="L'adresse e-mail est nécessaire pour votre réservation. Un compte Repousse est créé automatiquement — vous recevrez un e-mail avec la marche à suivre pour vous connecter la prochaine fois. Vous pouvez aussi vous connecter directement si vous avez déjà un compte."
           submitLabel="Continuer"
@@ -372,7 +430,7 @@ export function DistributionMemberView({ slug }: { slug: string }) {
         </Card>
       )}
 
-      {!isActive && !isClosed && reservation?.status !== "cancelled" && showWizard && step === "projet" && (
+      {showReservation && showWizard && step === "projet" && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Projet de plantation</CardTitle>
@@ -391,108 +449,238 @@ export function DistributionMemberView({ slug }: { slug: string }) {
         </Card>
       )}
 
-      {!isActive && !isClosed && reservation?.status !== "cancelled" && (!showWizard || step === "reservation") && (
+      {showReservation && (!showWizard || step === "reservation") && blocked && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Réserver un créneau</CardTitle>
-            <CardDescription className="text-xs">
-              Choisissez un créneau{!showWizard && ", un projet de plantation,"} et les quantités souhaitées.
+            <CardTitle className="text-lg">Avant de réserver</CardTitle>
+            <CardDescription>
+              Il reste {membershipBlocksReserve && projectBlocksReserve ? "deux choses" : "une chose"} à faire. Ensuite,
+              vous pourrez choisir vos plants ici.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-2">
-              <Label>Créneau</Label>
-              <RadioGroup value={slotId} onValueChange={setSlotId}>
-                {(slots ?? []).map((s) => (
-                  <label
-                    key={s.id}
-                    htmlFor={`slot-${s.id}`}
-                    className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-[[data-state=checked]]:border-primary"
-                  >
-                    <RadioGroupItem value={s.id} id={`slot-${s.id}`} className="mt-0.5" />
-                    <div>
-                      <div className="font-medium capitalize">{dateFormatter.format(new Date(s.date))}</div>
-                      <div className="flex items-center gap-1 text-muted-foreground text-xs">
-                        <Clock className="size-3" />
-                        {s.start_time} – {s.end_time}
-                      </div>
-                      <div className="flex items-center gap-1 text-muted-foreground text-xs">
-                        <MapPin className="size-3" />
-                        {s.location_name}
-                      </div>
-                    </div>
-                  </label>
-                ))}
-              </RadioGroup>
-            </div>
-
-            {showWizard ? (
-              <div className="flex items-center justify-between rounded-md border p-3 text-sm">
-                <div>
-                  <div className="text-muted-foreground text-xs">Projet de plantation</div>
-                  <div className="font-medium">{projectId ? projectName(projectId) : "Aucun projet sélectionné"}</div>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setStep("projet")}>
-                  Modifier
+          <CardContent className="space-y-4">
+            {membershipBlocksReserve && (
+              <div className="space-y-2 rounded-xl border p-4">
+                <p className="font-semibold">Adhérer à Repousse</p>
+                <p className="text-muted-foreground">
+                  À prix libre, sur HelloAsso, avec la même adresse e-mail que sur Baobab.
+                </p>
+                <Button asChild size="lg">
+                  <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
+                    Adhérer sur HelloAsso
+                    <ExternalLink aria-hidden="true" />
+                    <span className="sr-only">(nouvel onglet)</span>
+                  </a>
                 </Button>
               </div>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="projet">
-                  Projet de plantation
-                  <span className="ml-1 text-destructive">*</span>
-                </Label>
-                <ProjectSelectOrCreate value={projectId} onChange={setProjectId} />
-              </div>
-            )}
-
-            {availableSpecies.length > 0 && (
-              <div className="space-y-2">
-                <Label>Quantités souhaitées</Label>
-                {availableSpecies.map((s) => {
-                  const qty = availableQty(s);
-                  return (
-                    <div key={s.id} className="flex items-center justify-between gap-3 text-sm">
-                      <span>{taxonName(s.taxon_id)}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground text-xs">
-                          {qty === null ? "quantité illimitée" : `${qty} disponibles`}
-                        </span>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={qty ?? undefined}
-                          className="w-20"
-                          value={quantities[s.id] ?? ""}
-                          onChange={(e) => setQuantity(s.id, Number(e.target.value) || 0, qty)}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {membershipBlocksReserve && (
-              <Alert>
-                <AlertTitle>Adhésion requise</AlertTitle>
-                <AlertDescription>
-                  La réservation est réservée aux adoptants à jour de leur adhésion HelloAsso.
-                </AlertDescription>
-              </Alert>
             )}
             {projectBlocksReserve && (
-              <Alert>
-                <AlertTitle>Projet de plantation requis</AlertTitle>
-                <AlertDescription>
-                  Renseignez un projet de plantation avant de récupérer des arbres.
-                </AlertDescription>
-              </Alert>
+              <div className="space-y-2 rounded-xl border p-4">
+                <p className="font-semibold">Décrire votre projet de plantation</p>
+                <p className="text-muted-foreground">Où allez-vous planter ces arbres ?</p>
+                <Button asChild size="lg">
+                  <Link href="/mes-projets">
+                    Décrire mon projet
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            )}
+            <Button asChild variant="link" className="px-0">
+              <Link href="/espace">Voir toutes mes étapes</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {showReservation && (!showWizard || step === "reservation") && !blocked && (
+        <Card>
+          <CardHeader>
+            <CardDescription className="font-semibold text-foreground">
+              Réserver · étape {reserveIndex + 1} sur 3
+            </CardDescription>
+            <CardTitle className="text-lg">{RESERVE_STEPS[reserveIndex].title}</CardTitle>
+            <ol className="flex gap-1.5 pt-1" aria-hidden="true">
+              {RESERVE_STEPS.map((s, index) => (
+                <li
+                  key={s.id}
+                  className={cn("h-1.5 flex-1 rounded-full", index <= reserveIndex ? "bg-primary" : "bg-muted")}
+                />
+              ))}
+            </ol>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {reserveStep === "creneau" && (
+              <>
+                {(slots ?? []).length === 0 ? (
+                  <p className="text-muted-foreground">Aucun créneau n'est encore proposé pour cette distribution.</p>
+                ) : (
+                  <RadioGroup value={slotId} onValueChange={setSlotId} aria-label="Créneau">
+                    {(slots ?? []).map((s) => (
+                      <label
+                        key={s.id}
+                        htmlFor={`slot-${s.id}`}
+                        className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[[data-state=checked]]:border-2 has-[[data-state=checked]]:border-primary"
+                      >
+                        <RadioGroupItem value={s.id} id={`slot-${s.id}`} className="mt-1 size-5" />
+                        <div className="space-y-1">
+                          <div className="font-semibold">{slotDay(s)}</div>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <Clock className="size-4" aria-hidden="true" />
+                            de {formatSlotTime(s.start_time)} à {formatSlotTime(s.end_time)}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <MapPin className="size-4" aria-hidden="true" />
+                            {s.location_name}
+                          </div>
+                        </div>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                )}
+                <Button size="lg" className="w-full" disabled={!slotId} onClick={() => setReserveStep("plants")}>
+                  Continuer
+                  <ArrowRight aria-hidden="true" />
+                </Button>
+              </>
             )}
 
-            <Button className="w-full" disabled={!canReserve} onClick={handleReserve}>
-              {reserveButtonLabel}
-            </Button>
+            {reserveStep === "plants" && (
+              <>
+                {availableSpecies.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    Il n'y a plus de plants disponibles. Vous pouvez rejoindre la liste d'attente plus bas.
+                  </p>
+                ) : (
+                  <ul className="divide-y rounded-xl border">
+                    {availableSpecies.map((s) => {
+                      const max = availableQty(s);
+                      const qty = quantities[s.id] ?? 0;
+                      const name = taxonLabel(s.taxon_id);
+                      return (
+                        <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                          <div className="min-w-0">
+                            <div className="font-semibold">{taxonName(s.taxon_id)}</div>
+                            <div className="text-muted-foreground text-sm">
+                              {max === null ? "Quantité libre" : `${max} disponibles`}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-lg"
+                              aria-label={`Un ${name} de moins`}
+                              disabled={qty === 0}
+                              onClick={() => setQuantity(s.id, qty - 1, max)}
+                            >
+                              <Minus />
+                            </Button>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={max ?? undefined}
+                              aria-label={`Nombre de ${name}`}
+                              className="h-11 w-16 text-center text-base tabular-nums"
+                              value={qty === 0 ? "" : qty}
+                              placeholder="0"
+                              onChange={(e) => setQuantity(s.id, Number(e.target.value) || 0, max)}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-lg"
+                              aria-label={`Un ${name} de plus`}
+                              disabled={max !== null && qty >= max}
+                              onClick={() => setQuantity(s.id, qty + 1, max)}
+                            >
+                              <Plus />
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="font-semibold" aria-live="polite">
+                  {totalPlants === 0
+                    ? "Aucun plant choisi pour l'instant."
+                    : `${totalPlants} plant${totalPlants > 1 ? "s" : ""} choisi${totalPlants > 1 ? "s" : ""}`}
+                </p>
+                <div className="flex gap-3">
+                  <Button variant="outline" size="lg" onClick={() => setReserveStep("creneau")}>
+                    <ArrowLeft aria-hidden="true" />
+                    Retour
+                  </Button>
+                  <Button
+                    size="lg"
+                    className="flex-1"
+                    disabled={totalPlants === 0}
+                    onClick={() => setReserveStep("verifier")}
+                  >
+                    Continuer
+                    <ArrowRight aria-hidden="true" />
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {reserveStep === "verifier" && (
+              <>
+                <dl className="space-y-4">
+                  <SummaryRow label="Créneau" onEdit={() => setReserveStep("creneau")}>
+                    {chosenSlot ? (
+                      <>
+                        {slotDay(chosenSlot)}, de {formatSlotTime(chosenSlot.start_time)} à{" "}
+                        {formatSlotTime(chosenSlot.end_time)}
+                        <br />
+                        {chosenSlot.location_name}
+                        {chosenSlot.address ? `, ${chosenSlot.address}` : ""}
+                      </>
+                    ) : (
+                      "Aucun créneau choisi"
+                    )}
+                  </SummaryRow>
+                  <SummaryRow label="Plants" onEdit={() => setReserveStep("plants")}>
+                    <ul className="space-y-1">
+                      {selectedLines.map(([stockId, qty]) => {
+                        const stock = (stocks ?? []).find((s) => s.id === stockId);
+                        return (
+                          <li key={stockId} className="flex justify-between gap-3">
+                            <span>{stock ? taxonLabel(stock.taxon_id) : "Plant"}</span>
+                            <span className="font-semibold tabular-nums">{qty}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </SummaryRow>
+                  {showWizard && (
+                    <SummaryRow label="Projet" onEdit={() => setStep("projet")}>
+                      {projectId ? projectName(projectId) : "Aucun projet choisi"}
+                    </SummaryRow>
+                  )}
+                </dl>
+                {!showWizard && (
+                  <div className="space-y-2 rounded-xl border p-4">
+                    <Label htmlFor="projet" className="font-semibold text-base">
+                      Pour quel projet de plantation ?
+                    </Label>
+                    <ProjectSelectOrCreate value={projectId} onChange={setProjectId} />
+                  </div>
+                )}
+                <div className="flex gap-3">
+                  <Button variant="outline" size="lg" onClick={() => setReserveStep("plants")}>
+                    <ArrowLeft aria-hidden="true" />
+                    Retour
+                  </Button>
+                  <Button size="lg" className="flex-1" disabled={!canReserve} onClick={handleReserve}>
+                    {submitting ? "Réservation…" : "Confirmer ma réservation"}
+                  </Button>
+                </div>
+                {!projectId && <p className="text-muted-foreground text-sm">Choisissez un projet pour confirmer.</p>}
+              </>
+            )}
           </CardContent>
         </Card>
       )}
@@ -519,7 +707,7 @@ export function DistributionMemberView({ slug }: { slug: string }) {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={isClosed || !authed || membershipBlocksReserve || projectBlocksReserve}
+                      disabled={isClosed || !authed || blocked}
                       onClick={() => handleJoinWaitlist(s.taxon_id)}
                     >
                       Rejoindre la liste d'attente
@@ -537,6 +725,20 @@ export function DistributionMemberView({ slug }: { slug: string }) {
 
       <Button variant="ghost" size="sm" asChild>
         <Link href="/distributions">← Retour aux distributions</Link>
+      </Button>
+    </div>
+  );
+}
+
+function SummaryRow({ label, onEdit, children }: { label: string; onEdit: () => void; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border p-4">
+      <div className="min-w-0 flex-1 space-y-1">
+        <dt className="font-semibold">{label}</dt>
+        <dd>{children}</dd>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onEdit}>
+        Modifier<span className="sr-only"> : {label.toLowerCase()}</span>
       </Button>
     </div>
   );

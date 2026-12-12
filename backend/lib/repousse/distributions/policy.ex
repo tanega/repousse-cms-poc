@@ -13,9 +13,10 @@ defmodule Repousse.Distributions.Policy do
   def authorize(:manage_event, user, _params), do: allow(Accounts.admin?(user))
   def authorize(:validate_reservation, user, _params), do: allow(Accounts.admin?(user))
 
+  # The volunteer profile activates without review, so it can't be the gate:
+  # only admins and members an admin flagged as `handover_volunteer`.
   def authorize(:record_handover, user, _params) do
-    volunteer? = not is_nil(Accounts.get_active_profile(user.id, :volunteer))
-    allow(Accounts.admin?(user) or volunteer?)
+    allow(Accounts.admin?(user) or user.handover_volunteer == true)
   end
 
   def authorize(action, user, _params) when action in [:reserve, :join_waitlist] do

@@ -1,0 +1,326 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import Link from "next/link";
+
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Check,
+  ClipboardCheck,
+  ExternalLink,
+  MapPin,
+  Settings,
+  Sprout,
+  UserRound,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { fetchPublicEvents, fetchPublicSlots } from "@/lib/api/distributions";
+import { fetchProjects } from "@/lib/api/projects";
+import { fetchMyReservation } from "@/lib/api/reservations";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
+import { cn } from "@/lib/utils";
+import { type DistributionEvent, type DistributionSlot, formatSlotTime } from "@/types/distribution";
+import type { Project } from "@/types/project";
+import type { Reservation } from "@/types/reservation";
+
+const HELLOASSO_URL = "https://www.helloasso.com/associations/repousse";
+
+const dayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+
+interface Visit {
+  event: DistributionEvent;
+  reservation: Reservation;
+  slot: DistributionSlot | null;
+}
+
+/** The member's bookings on distributions still open, soonest first. */
+async function loadVisits(events: DistributionEvent[]): Promise<Visit[]> {
+  const visits = await Promise.all(
+    events.map(async (event) => {
+      const reservation = await fetchMyReservation(event.id).catch(() => null);
+      if (!reservation || (reservation.status !== "confirmed" && reservation.status !== "validated")) return null;
+      const slots = await fetchPublicSlots(event.id).catch(() => []);
+      return { event, reservation, slot: slots.find((s) => s.id === reservation.slot_id) ?? null };
+    }),
+  );
+  return visits
+    .filter((visit): visit is Visit => visit !== null)
+    .sort((a, b) => (a.slot?.date ?? "").localeCompare(b.slot?.date ?? ""));
+}
+
+function slotDay(slot: DistributionSlot) {
+  const day = dayFormatter.format(new Date(`${slot.date}T00:00:00`));
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+export default function EspacePage() {
+  const { user } = useCurrentUser();
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [openEvents, setOpenEvents] = useState<DistributionEvent[] | null>(null);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+
+    fetchProjects()
+      .then((list) => !cancelled && setProjects(list))
+      .catch(() => !cancelled && setProjects([]));
+
+    void fetchPublicEvents()
+      .catch(() => [] as DistributionEvent[])
+      .then(async (events) => {
+        const open = events.filter((event) => event.status === "published");
+        if (cancelled) return;
+        setOpenEvents(open);
+        const loaded = await loadVisits(open);
+        if (!cancelled) setVisits(loaded);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  if (!user) return null;
+  const loading = projects === null || openEvents === null;
+
+  const ownProjects = (projects ?? []).filter((project) => !project.archived_at && project.owner_id === user.id);
+  const adhered = user.adhesion_active;
+  const hasProject = ownProjects.length > 0;
+  const reserved = visits.length > 0;
+  const doneCount = [adhered, hasProject, reserved].filter(Boolean).length;
+  const nextVisit = visits.find((visit) => visit.reservation.status === "confirmed");
+  const hostFamily = user.profiles.find((profile) => profile.profile_type === "host_family");
+  const reservableEvent = openEvents && openEvents.length === 1 ? openEvents[0] : null;
+  let waitingFor: string | null = null;
+  if (!adhered || !hasProject) waitingFor = "Possible dès que les étapes 1 et 2 sont faites.";
+  else if (openEvents?.length === 0)
+    waitingFor = "Aucune distribution n'est ouverte pour l'instant. Les prochaines dates apparaîtront ici.";
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <div>
+        <h1 className="font-semibold text-3xl">Bonjour {user.first_name}</h1>
+        <p className="mt-1 text-muted-foreground">Voici où vous en êtes, et ce qu'il reste à faire.</p>
+      </div>
+
+      {nextVisit && <NextVisitCard visit={nextVisit} />}
+
+      <section aria-labelledby="etapes" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="etapes" className="font-semibold text-xl">
+            Pour récupérer des arbres
+          </h2>
+          <p className={cn("text-muted-foreground", loading && "invisible")}>
+            {doneCount === 3 ? "Tout est fait" : `${doneCount} étape${doneCount > 1 ? "s" : ""} sur 3`}
+          </p>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <div
+            className="h-full rounded-full bg-primary transition-all"
+            style={{ width: `${(doneCount / 3) * 100}%` }}
+          />
+        </div>
+
+        {loading ? (
+          <p className="text-muted-foreground">Chargement de vos étapes…</p>
+        ) : (
+          <ol className="space-y-3">
+            <Step
+              number={1}
+              done={adhered}
+              title="Adhérer à Repousse"
+              doneText={`Adhésion ${user.membership_year ?? new Date().getFullYear()} reçue. Merci !`}
+            >
+              <p className="text-muted-foreground">
+                À prix libre, sur HelloAsso. Utilisez la même adresse e-mail que sur Baobab ({user.email}) : cette étape
+                se cochera toute seule une fois l'adhésion enregistrée.
+              </p>
+              <Button asChild size="lg" className="mt-3">
+                <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
+                  Adhérer sur HelloAsso
+                  <ExternalLink aria-hidden="true" />
+                  <span className="sr-only">(nouvel onglet)</span>
+                </a>
+              </Button>
+            </Step>
+
+            <Step
+              number={2}
+              done={hasProject}
+              title="Décrire votre projet de plantation"
+              doneText={
+                ownProjects.length > 1
+                  ? `${ownProjects.length} projets enregistrés.`
+                  : `Projet « ${ownProjects[0]?.name ?? ""} » enregistré.`
+              }
+            >
+              <p className="text-muted-foreground">
+                Où allez-vous planter vos arbres ? En décrivant votre projet, vous devenez adoptant.
+              </p>
+              <Button asChild size="lg" className="mt-3">
+                <Link href="/mes-projets">
+                  Décrire mon projet
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </Step>
+
+            <Step
+              number={3}
+              done={reserved}
+              title="Réserver vos arbres à une distribution"
+              doneText="Réservation faite."
+            >
+              {waitingFor && <p className="text-muted-foreground">{waitingFor}</p>}
+              {!waitingFor && (
+                <>
+                  <p className="text-muted-foreground">Choisissez un créneau, puis vos plants.</p>
+                  <Button asChild size="lg" className="mt-3">
+                    <Link href={reservableEvent ? `/distributions/${reservableEvent.slug}` : "/distributions"}>
+                      {reservableEvent ? "Réserver mes arbres" : "Voir les distributions"}
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </Step>
+          </ol>
+        )}
+      </section>
+
+      {(hostFamily || user.handover_volunteer) && (
+        <section aria-labelledby="roles" className="space-y-3">
+          <h2 id="roles" className="font-semibold text-xl">
+            Vos autres rôles
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {hostFamily?.status === "active" && (
+              <RoleLink
+                href="/mes-nurseries"
+                icon={<Sprout aria-hidden="true" />}
+                title="Mes nurseries"
+                text="Les plants que vous accueillez."
+              />
+            )}
+            {hostFamily?.status === "pending" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Famille d'accueil</CardTitle>
+                  <CardDescription>Votre demande est en cours de validation par l'équipe.</CardDescription>
+                </CardHeader>
+              </Card>
+            )}
+            {user.handover_volunteer && (
+              <RoleLink
+                href="/remise"
+                icon={<ClipboardCheck aria-hidden="true" />}
+                title="Remise du jour"
+                text="Le jour de la distribution, cochez ce que chacun emporte."
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      <nav aria-label="Raccourcis" className="grid gap-3 sm:grid-cols-3">
+        <RoleLink href="/membres/me" icon={<UserRound aria-hidden="true" />} title="Mon profil" />
+        <RoleLink href="/membres/me/settings" icon={<Settings aria-hidden="true" />} title="Paramètres" />
+        <RoleLink href="/academie/guide" icon={<BookOpen aria-hidden="true" />} title="Le guide" />
+      </nav>
+    </div>
+  );
+}
+
+function Step({
+  number,
+  done,
+  title,
+  doneText,
+  children,
+}: {
+  number: number;
+  done: boolean;
+  title: string;
+  doneText: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className={cn("flex gap-4 rounded-xl border p-4 sm:p-5", done ? "bg-muted/40" : "bg-card")}>
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full font-semibold text-base",
+          done ? "bg-primary text-primary-foreground" : "border-2 border-muted-foreground/40 text-muted-foreground",
+        )}
+        aria-hidden="true"
+      >
+        {done ? <Check className="size-5" /> : number}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <h3 className="font-semibold text-lg leading-snug">
+          {title}
+          <span className="sr-only">{done ? " : fait" : " : à faire"}</span>
+        </h3>
+        {done ? <p className="text-muted-foreground">{doneText}</p> : children}
+      </div>
+    </li>
+  );
+}
+
+function NextVisitCard({ visit }: { visit: Visit }) {
+  const plants = visit.reservation.items.reduce((sum, item) => sum + item.reserved_qty, 0);
+  return (
+    <Card className="border-2 border-primary/60">
+      <CardHeader>
+        <CardDescription className="font-semibold text-foreground">Ma prochaine distribution</CardDescription>
+        <CardTitle className="text-xl">
+          {visit.slot
+            ? `${slotDay(visit.slot)}, de ${formatSlotTime(visit.slot.start_time)} à ${formatSlotTime(visit.slot.end_time)}`
+            : visit.event.title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {visit.slot && (
+          <p className="flex items-start gap-2">
+            <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>
+              {visit.slot.location_name}
+              {visit.slot.address ? `, ${visit.slot.address}` : ""}
+            </span>
+          </p>
+        )}
+        <p className="flex items-start gap-2">
+          <CalendarDays className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>
+            {plants} plant{plants > 1 ? "s" : ""} réservé{plants > 1 ? "s" : ""} · {visit.event.title}
+          </span>
+        </p>
+        <Button asChild variant="outline" size="lg">
+          <Link href={`/distributions/${visit.event.slug}`}>Voir ma réservation</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RoleLink({ href, icon, title, text }: { href: string; icon: React.ReactNode; title: string; text?: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex min-h-14 items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+    >
+      {icon}
+      <span className="min-w-0">
+        <span className="block font-semibold">{title}</span>
+        {text && <span className="block text-muted-foreground text-sm">{text}</span>}
+      </span>
+    </Link>
+  );
+}

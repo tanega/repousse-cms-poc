@@ -66,7 +66,7 @@ async function loginViaPasscode(page: Page, email: string) {
   // An optional onboarding step (e.g. "add a passkey") may appear before the
   // session is actually created — skip it if present.
   for (let i = 0; i < 10; i++) {
-    if (/\/dashboard/.test(page.url())) break;
+    if (LANDED.test(page.url())) break;
     await page.waitForTimeout(1000);
     const passer = hankoAuth.getByText("Passer", { exact: true });
     if ((await passer.count()) > 0) {
@@ -75,8 +75,12 @@ async function loginViaPasscode(page: Page, email: string) {
     }
   }
 
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+  await expect(page).toHaveURL(LANDED, { timeout: 15_000 });
 }
+
+// /dashboard forwards by role (admins to /admin/impact, members to /espace,
+// anyone without a first name to /bienvenue), so match where it lands.
+const LANDED = /\/(dashboard|admin|espace|bienvenue)/;
 
 test.describe("Real authenticated user — profile display and edit", () => {
   // Two concurrent real-login flows collide (Hanko passcode rate limiting /

@@ -39,9 +39,21 @@ session:
     same_site: "lax"
     secure: true
 
+# Sign-up is e-mail + code only (lot 2). A password, like the extra MFA step,
+# stays available in the app under Paramètres > Connexion et sécurité.
 password:
   enabled: true
+  optional: true
+  acquire_on_registration: "never"
   min_length: 8
+
+mfa:
+  acquire_on_registration: false
+
+# The backend keeps the sign-up address (HelloAsso match, notices) and does
+# not follow changes made in Hanko, so members cannot add or swap e-mails.
+email:
+  limit: 1
 
 passcode:
   ttl: 120

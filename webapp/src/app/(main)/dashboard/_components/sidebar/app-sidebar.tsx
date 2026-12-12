@@ -77,8 +77,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     sidebarItems,
     user?.role,
     user?.profiles.filter((p) => p.status === "active").map((p) => p.profile_type),
+    user?.handover_volunteer ?? false,
   );
-  const homeHref = user && hasMinRole(user.role, "admin") ? APP_CONFIG.defaultPath : "/membres/me";
+  const homeHref = user && hasMinRole(user.role, "admin") ? APP_CONFIG.defaultPath : "/espace";
 
   const navUser = {
     name: user ? [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email : "",

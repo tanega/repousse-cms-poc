@@ -157,4 +157,49 @@ defmodule RepousseWeb.Admin.UserControllerTest do
       assert Accounts.get_user!(superadmin.id).role == :superadmin
     end
   end
+
+  describe "PATCH /admin/users/:id/handover_volunteer" do
+    test "admin lets a member record handovers, then takes it back", %{conn: conn, private_map: pm} do
+      admin = insert(:admin_user)
+      target = insert(:user)
+
+      granted =
+        conn
+        |> authed(admin, pm)
+        |> patch(~p"/api/v1/admin/users/#{target.id}/handover_volunteer", %{"handover_volunteer" => true})
+
+      assert %{"data" => %{"handover_volunteer" => true, "role" => "member"}} = json_response(granted, 200)
+
+      revoked =
+        build_conn()
+        |> authed(admin, pm)
+        |> patch(~p"/api/v1/admin/users/#{target.id}/handover_volunteer", %{"handover_volunteer" => false})
+
+      assert %{"data" => %{"handover_volunteer" => false}} = json_response(revoked, 200)
+    end
+
+    test "a member cannot grant it to themself", %{conn: conn, private_map: pm} do
+      member = insert(:user)
+
+      conn =
+        conn
+        |> authed(member, pm)
+        |> patch(~p"/api/v1/admin/users/#{member.id}/handover_volunteer", %{"handover_volunteer" => true})
+
+      assert json_response(conn, 403)
+      refute Accounts.get_user!(member.id).handover_volunteer
+    end
+
+    test "rejects anything but a boolean", %{conn: conn, private_map: pm} do
+      admin = insert(:admin_user)
+      target = insert(:user)
+
+      conn =
+        conn
+        |> authed(admin, pm)
+        |> patch(~p"/api/v1/admin/users/#{target.id}/handover_volunteer", %{"handover_volunteer" => "yes"})
+
+      assert %{"error" => _} = json_response(conn, 400)
+    end
+  end
 end

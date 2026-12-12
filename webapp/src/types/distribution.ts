@@ -59,6 +59,13 @@ export const EVENT_STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
   closed: [],
 };
 
+/** "09:00:00" → "9 h", "14:30:00" → "14 h 30": how times are said in French. */
+export function formatSlotTime(time: string): string {
+  const [hours, minutes] = time.split(":");
+  const h = Number(hours);
+  return minutes && minutes !== "00" ? `${h} h ${minutes}` : `${h} h`;
+}
+
 export function findEventById(id: string, rows: DistributionEvent[]): DistributionEvent | null {
   return rows.find((r) => r.id === id) ?? null;
 }

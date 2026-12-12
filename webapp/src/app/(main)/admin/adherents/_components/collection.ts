@@ -25,6 +25,11 @@ function toAttrs(u: Partial<CurrentUser>): AdminUserAttrs {
   };
 }
 
+/** Re-reads the list after a change made outside the collection (e.g. the handover grant). */
+export function refreshAdherents() {
+  return queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+}
+
 export const adherentCollection = createCollection(
   queryCollectionOptions<CurrentUser>({
     queryKey: ["admin-users"],

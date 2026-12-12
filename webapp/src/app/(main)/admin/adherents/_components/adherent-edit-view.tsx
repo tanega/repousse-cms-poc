@@ -23,6 +23,7 @@ export function AdherentEditView({ id }: { id: string }) {
         status: adherent.status,
         membershipYear: adherent.membership_year ? `${adherent.membership_year}` : "",
         adhesionActive: adherent.adhesion_active,
+        handoverVolunteer: adherent.handover_volunteer ?? false,
       }}
     />
   );

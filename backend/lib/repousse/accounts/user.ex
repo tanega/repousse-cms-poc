@@ -16,6 +16,7 @@ defmodule Repousse.Accounts.User do
              :status,
              :role,
              :taxon_editor,
+             :handover_volunteer,
              :avatar_url,
              :profile_visibility,
              :last_seen_at,
@@ -37,6 +38,7 @@ defmodule Repousse.Accounts.User do
     field :status, Ecto.Enum, values: [:active, :suspended], default: :active
     field :role, Ecto.Enum, values: @roles, default: :member
     field :taxon_editor, :boolean, default: false
+    field :handover_volunteer, :boolean, default: false
     field :avatar_url, :string
     field :profile_visibility, Ecto.Enum, values: @visibilities, default: :private
     field :activation_sent_count, :integer, default: 0
@@ -103,6 +105,10 @@ defmodule Repousse.Accounts.User do
 
   def taxon_editor_changeset(user, taxon_editor?) when is_boolean(taxon_editor?) do
     change(user, taxon_editor: taxon_editor?)
+  end
+
+  def handover_volunteer_changeset(user, handover_volunteer?) when is_boolean(handover_volunteer?) do
+    change(user, handover_volunteer: handover_volunteer?)
   end
 
   # Deliberately separate from `changeset/2` — used by the self-service
