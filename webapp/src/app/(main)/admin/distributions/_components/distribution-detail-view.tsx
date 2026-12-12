@@ -19,6 +19,7 @@ import {
   EVENT_STATUS_TRANSITIONS,
   type EventStatus,
   findEventById,
+  formatSlotTime,
 } from "@/types/distribution";
 
 import { taxonCollection } from "../../especes-vegetales/_components/collection";
@@ -155,11 +156,11 @@ export function DistributionDetailView({ id }: { id: string }) {
                           {s.date ? dateFormatter.format(new Date(s.date)) : "Date à définir"}
                         </div>
                         <div className="text-muted-foreground text-xs">
-                          {s.start_time} – {s.end_time}
+                          {formatSlotTime(s.start_time)} – {formatSlotTime(s.end_time)}
                         </div>
                         <div className="mt-1 flex items-center gap-1 text-muted-foreground text-xs">
                           <MapPin className="size-3" />
-                          {s.location_name}
+                          {s.address ? `${s.location_name} · ${s.address}` : s.location_name}
                         </div>
                         {s.contact && <div className="text-muted-foreground text-xs">{s.contact}</div>}
                       </div>

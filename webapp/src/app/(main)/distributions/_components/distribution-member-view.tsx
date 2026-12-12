@@ -236,7 +236,7 @@ export function DistributionMemberView({ slug }: { slug: string }) {
         return { stock_id: stockId, qty, taxon_id: stock?.taxon_id ?? "" };
       });
       await createReservation(eventId, { slot_id: slotId, project_id: projectId, items });
-      toast.success("C'est réservé !");
+      toast.success("Vos repousses ont bien été réservées.");
       setReservation(await fetchMyReservation(eventId));
       await queryClient.invalidateQueries({ queryKey: ["public-distribution-stocks", eventId] });
       setQuantities({});
@@ -328,7 +328,7 @@ export function DistributionMemberView({ slug }: { slug: string }) {
             <CardDescription>
               {reservation.status === "validated"
                 ? "Vos arbres ont été remis. Bonne plantation !"
-                : "C'est réservé. Voici ce qu'il faut retenir."}
+                : "Vos repousses ont bien été réservées. Voici ce qu'il faut retenir."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -367,7 +367,7 @@ export function DistributionMemberView({ slug }: { slug: string }) {
                 <div className="space-y-2">
                   <p className="font-semibold">À savoir</p>
                   <ul className="list-disc space-y-1 pl-5">
-                    <li>Venez pendant votre créneau.</li>
+                    <li>Nous comptons sur vous pour être ponctuels et nous signaler toute annulation.</li>
                     <li>
                       Il arrive que les quantités baissent au dernier moment, selon les arrivages. Merci de votre
                       compréhension.
