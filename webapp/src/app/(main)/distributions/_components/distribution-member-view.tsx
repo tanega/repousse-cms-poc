@@ -463,8 +463,8 @@ export function DistributionMemberView({ slug }: { slug: string }) {
               <div className="space-y-2 rounded-xl border p-4">
                 <p className="font-semibold">Adhérer à Repousse</p>
                 <p className="text-muted-foreground">
-                  Les arbres sont gratuits. L'adhésion, au montant de votre choix, se fait sur HelloAsso avec la même
-                  adresse e-mail que sur Baobab.
+                  Pour réserver, il faut être adhérent·e de l'année. L'adhésion est payante, vous en choisissez le
+                  montant. Elle se fait sur HelloAsso, avec la même adresse e-mail que sur Baobab.
                 </p>
                 <Button asChild size="lg">
                   <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">

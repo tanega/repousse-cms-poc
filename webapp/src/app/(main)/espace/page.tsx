@@ -130,8 +130,8 @@ export default function EspacePage() {
         </div>
         {!adhered && (
           <p>
-            Votre compte Baobab est gratuit, tout comme les arbres. Pour en réserver, l'association demande d'être
-            adhérent·e de l'année, au montant de votre choix.
+            Créer votre compte Baobab ne coûte rien. Pour réserver des arbres, il faut adhérer à Repousse pour l'année :
+            l'adhésion est payante, et vous en choisissez le montant.
           </p>
         )}
 
@@ -146,8 +146,8 @@ export default function EspacePage() {
               doneText={`Adhésion ${user.membership_year ?? new Date().getFullYear()} reçue. Merci !`}
             >
               <p className="text-muted-foreground">
-                Au montant de votre choix, sur HelloAsso. Utilisez la même adresse e-mail que sur Baobab ({user.email})
-                : cette étape se cochera dès que l'association aura reçu votre adhésion.
+                Sur HelloAsso, avec la même adresse e-mail que sur Baobab ({user.email}). Pour les particuliers, le
+                montant est libre. Cette étape se cochera dès que l'association aura reçu votre adhésion.
               </p>
               <Button asChild size="lg" className="mt-3">
                 <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
