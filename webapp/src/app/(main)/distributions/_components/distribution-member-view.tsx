@@ -113,10 +113,12 @@ export function DistributionMemberView({ slug }: { slug: string }) {
   const event = (events ?? []).find((e) => e.slug === slug && e.status !== "draft");
 
   const eventId = event?.id ?? "";
-  const slotCollection = useMemo(() => createPublicSlotCollection(eventId), [eventId]);
-  const stockCollection = useMemo(() => createPublicStockCollection(eventId), [eventId]);
-  const { data: slots } = useLiveQuery(slotCollection);
-  const { data: stocks } = useLiveQuery(stockCollection);
+  // No collection until the event is known: an empty id would request /distributions//slots,
+  // which the API reads as the event "slots" and rejects (400, retried three times).
+  const slotCollection = useMemo(() => (eventId ? createPublicSlotCollection(eventId) : null), [eventId]);
+  const stockCollection = useMemo(() => (eventId ? createPublicStockCollection(eventId) : null), [eventId]);
+  const { data: slots } = useLiveQuery(() => slotCollection, [slotCollection]);
+  const { data: stocks } = useLiveQuery(() => stockCollection, [stockCollection]);
 
   const { isAuthenticated } = useHankoSession();
   const [justAuthenticated, setJustAuthenticated] = useState(false);
