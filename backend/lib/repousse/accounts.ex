@@ -1,6 +1,7 @@
 defmodule Repousse.Accounts do
   import Ecto.Query
   alias Repousse.Auth.HankoAdmin
+  alias Repousse.Integrations
   alias Repousse.Integrations.Emails
   alias Repousse.Notifications
   alias Repousse.Repo
@@ -86,7 +87,7 @@ defmodule Repousse.Accounts do
           |> User.changeset(%{email: email, hanko_id: hanko_id})
           |> Repo.insert()
 
-        user
+        check_membership(user)
 
       %User{hanko_id: nil} = ghost ->
         {:ok, user} = ghost |> User.changeset(%{hanko_id: hanko_id}) |> Repo.update()
@@ -104,7 +105,16 @@ defmodule Repousse.Accounts do
   end
 
   def create_user(attrs) do
-    %User{} |> User.changeset(attrs) |> Repo.insert()
+    with {:ok, user} <- %User{} |> User.changeset(attrs) |> Repo.insert() do
+      {:ok, check_membership(user)}
+    end
+  end
+
+  # Someone may have paid on HelloAsso before creating their account: the
+  # payment notification found no account then, so HelloAsso is asked again.
+  defp check_membership(user) do
+    Integrations.schedule_helloasso_sync()
+    user
   end
 
   def update_user(%User{} = user, attrs) do

@@ -4,7 +4,13 @@ defmodule Repousse.Integrations.Workers.HelloassoSyncWorker do
   adhesion as current. Missing API credentials are not a failure: the
   association adds them on the server, not in the repository.
   """
-  use Oban.Worker, queue: :helloasso, max_attempts: 3
+  # One sync at a time is enough: sign-ups and HelloAsso notifications that
+  # arrive while one is waiting or running are covered by it, since it reads
+  # the accounts only once HelloAsso has listed the payments.
+  use Oban.Worker,
+    queue: :helloasso,
+    max_attempts: 3,
+    unique: [period: 60, states: :incomplete]
 
   require Logger
   alias Repousse.Integrations.Helloasso

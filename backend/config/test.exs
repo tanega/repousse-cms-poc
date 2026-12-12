@@ -23,6 +23,10 @@ config :repousse, RepousseWeb.Endpoint,
 # Commune centres come from the national address file. Tests do not call it.
 config :repousse, :commune_geocoder, Repousse.Impact.CommuneGeocoder.Noop
 
+# Jobs are only recorded in tests, so they can be asserted with Oban.Testing
+# and never run outside the test's database sandbox.
+config :repousse, Oban, testing: :manual
+
 # In test we don't send emails
 config :repousse, Repousse.Mailer, adapter: Swoosh.Adapters.Test
 

@@ -1,9 +1,11 @@
 defmodule Repousse.AccountsTest do
   use Repousse.DataCase, async: true
+  use Oban.Testing, repo: Repousse.Repo
 
   import Repousse.Factory
 
   alias Repousse.Accounts
+  alias Repousse.Integrations.Workers.HelloassoSyncWorker
 
   describe "find_or_create_by_hanko_id!/2" do
     test "claims an existing ghost user (no hanko_id) by email instead of crashing" do
@@ -20,6 +22,20 @@ defmodule Repousse.AccountsTest do
 
       assert user.hanko_id == "fresh-hanko-id"
       assert user.email == "brand-new@example.com"
+    end
+
+    test "a brand new account asks HelloAsso whether it already paid" do
+      Accounts.find_or_create_by_hanko_id!("fresh-hanko-id", "paid-before@example.com")
+
+      assert_enqueued(worker: HelloassoSyncWorker)
+    end
+
+    test "logging in to an existing account doesn't ask HelloAsso again" do
+      existing = insert(:user, hanko_id: "known-hanko-id")
+
+      Accounts.find_or_create_by_hanko_id!("known-hanko-id", existing.email)
+
+      refute_enqueued(worker: HelloassoSyncWorker)
     end
 
     test "updates last_seen_at when the hanko_id already matches a user" do
