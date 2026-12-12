@@ -1,7 +1,10 @@
 defmodule Repousse.Integrations.Helloasso do
   @moduledoc """
-  Marks existing accounts as up to date when HelloAsso recorded a payment
-  for them during the current year. Credentials stay in the environment
+  Marks existing accounts as up to date when HelloAsso recorded a
+  membership payment for them during the current year. Donations, event
+  tickets and other forms paid to the association don't count. Gmail
+  addresses match with or without dots or a "+" suffix, the way Gmail
+  delivers them. Credentials stay in the environment
   (`HELLOASSO_CLIENT_ID`, `HELLOASSO_CLIENT_SECRET`). Unknown payers are
   not turned into accounts, and nobody is suspended from a partial read.
 
@@ -10,7 +13,6 @@ defmodule Repousse.Integrations.Helloasso do
   lives in memory for this server process.
   """
 
-  import Ecto.Query
   require Logger
   alias Repousse.Accounts.User
   alias Repousse.Repo
@@ -20,13 +22,18 @@ defmodule Repousse.Integrations.Helloasso do
 
     with {:ok, token} <- access_token(),
          {:ok, payments} <- fetch_payments(token, settings().org_slug) do
-      updated =
+      payers =
         payments
-        |> Enum.filter(&paid_this_year?(&1, year))
+        |> Enum.filter(&(membership?(&1) and paid_this_year?(&1, year)))
         |> Enum.map(&payer_email/1)
         |> Enum.reject(&is_nil/1)
-        |> Enum.uniq()
-        |> Enum.count(&mark_current(&1, year) == :updated)
+        |> MapSet.new(&mailbox_key/1)
+
+      updated =
+        User
+        |> Repo.all()
+        |> Enum.filter(&MapSet.member?(payers, mailbox_key(&1.email)))
+        |> Enum.count(&(mark_current(&1, year) == :updated))
 
       Logger.info("HelloAsso sync marked #{updated} existing account(s) for #{year}")
       {:ok, %{updated: updated, payments: length(payments)}}
@@ -94,6 +101,27 @@ defmodule Repousse.Integrations.Helloasso do
   end
 
   def paid_this_year?(_, _), do: false
+
+  # Only the membership form counts: a donation or an event ticket paid to
+  # Repousse is not an adhesion.
+  defp membership?(%{"order" => %{"formType" => "Membership"}}), do: true
+  defp membership?(_), do: false
+
+  # Gmail delivers "lenny.demu", "lennydemu" and "lennydemu+asso" to the same
+  # inbox, and members don't always type their address the same way on
+  # HelloAsso and on Baobab. Other providers keep dots meaningful.
+  defp mailbox_key(email) do
+    email = email |> String.trim() |> String.downcase()
+
+    case String.split(email, "@") do
+      [local, domain] when domain in ["gmail.com", "googlemail.com"] ->
+        [name | _] = String.split(local, "+", parts: 2)
+        String.replace(name, ".", "") <> "@gmail.com"
+
+      _ ->
+        email
+    end
+  end
 
   defp fetch_token(config) do
     result =
@@ -348,18 +376,12 @@ defmodule Repousse.Integrations.Helloasso do
 
   defp payer_email(_), do: nil
 
-  defp mark_current(email, year) do
-    user = Repo.one(from u in User, where: fragment("lower(?)", u.email) == ^email)
+  defp mark_current(%User{} = user, year) do
+    changeset = User.sync_changeset(user, %{email: user.email, membership_year: year})
 
-    case user do
-      nil ->
-        :unknown
-
-      user ->
-        case user |> User.sync_changeset(%{email: user.email, membership_year: year}) |> Repo.update() do
-          {:ok, _} -> :updated
-          _ -> :error
-        end
+    case Repo.update(changeset) do
+      {:ok, _} -> :updated
+      _ -> :error
     end
   end
 

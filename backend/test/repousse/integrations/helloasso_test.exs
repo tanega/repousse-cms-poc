@@ -61,6 +61,47 @@ defmodule Repousse.Integrations.HelloassoTest do
     refute Repo.get_by(User, email: "inconnu@example.com")
   end
 
+  test "matches Gmail addresses with or without dots or a + suffix" do
+    year = Date.utc_today().year
+    gmail =
+      insert(:user, email: "lenny.demu@gmail.com", membership_year: nil, adhesion_active: false)
+
+    other =
+      insert(:user,
+        email: "jean.dupont@example.com",
+        membership_year: nil,
+        adhesion_active: false
+      )
+
+    stub_payments([
+      payment("LennyDemu+asso@googlemail.com", year),
+      payment("jeandupont@example.com", year)
+    ])
+
+    assert {:ok, %{updated: 1}} = Helloasso.sync_current_year()
+
+    assert Repo.get!(User, gmail.id).adhesion_active
+    refute Repo.get!(User, other.id).adhesion_active
+  end
+
+  test "counts membership payments only, not donations or event tickets" do
+    year = Date.utc_today().year
+    user =
+      insert(:user, email: "donateur@example.com", membership_year: nil, adhesion_active: false)
+
+    stub_payments([
+      payment("donateur@example.com", year, "Donation"),
+      payment("donateur@example.com", year, "Event"),
+      Map.delete(payment("donateur@example.com", year), "order")
+    ])
+
+    assert {:ok, %{updated: 0, payments: 3}} = Helloasso.sync_current_year()
+
+    updated = Repo.get!(User, user.id)
+    refute updated.adhesion_active
+    assert updated.membership_year == nil
+  end
+
   test "retries the payment list without page size when HelloAsso returns 400" do
     parent = self()
 
@@ -107,11 +148,28 @@ defmodule Repousse.Integrations.HelloassoTest do
     assert message == "HelloAsso a refusé la synchronisation : Missing mandatory parameter grant_type"
   end
 
-  defp payment(email, year) do
+  defp stub_payments(payments) do
+    Req.Test.stub(@stub, fn conn ->
+      case conn.request_path do
+        "/oauth2/token" ->
+          Req.Test.json(conn, %{
+            "access_token" => "tok",
+            "refresh_token" => "ref",
+            "expires_in" => 1800
+          })
+
+        "/v5/organizations/repousse/payments" ->
+          Req.Test.json(conn, %{"data" => payments, "pagination" => %{}})
+      end
+    end)
+  end
+
+  defp payment(email, year, form_type \\ "Membership") do
     %{
       "date" => "#{year}-06-01T12:00:00+02:00",
       "state" => "Authorized",
-      "payer" => %{"email" => email}
+      "payer" => %{"email" => email},
+      "order" => %{"formType" => form_type}
     }
   end
 
