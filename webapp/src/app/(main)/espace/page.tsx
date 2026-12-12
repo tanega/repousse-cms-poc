@@ -128,6 +128,12 @@ export default function EspacePage() {
             style={{ width: `${(doneCount / 3) * 100}%` }}
           />
         </div>
+        {!adhered && (
+          <p>
+            Votre compte Baobab est gratuit, tout comme les arbres. Pour en réserver, l'association demande d'être
+            adhérent·e de l'année, au montant de votre choix.
+          </p>
+        )}
 
         {loading ? (
           <p className="text-muted-foreground">Chargement de vos étapes…</p>
@@ -140,8 +146,8 @@ export default function EspacePage() {
               doneText={`Adhésion ${user.membership_year ?? new Date().getFullYear()} reçue. Merci !`}
             >
               <p className="text-muted-foreground">
-                À prix libre, sur HelloAsso. Utilisez la même adresse e-mail que sur Baobab ({user.email}) : cette étape
-                se cochera toute seule une fois l'adhésion enregistrée.
+                Au montant de votre choix, sur HelloAsso. Utilisez la même adresse e-mail que sur Baobab ({user.email})
+                : cette étape se cochera dès que l'association aura reçu votre adhésion.
               </p>
               <Button asChild size="lg" className="mt-3">
                 <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
