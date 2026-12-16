@@ -115,7 +115,7 @@ function AttachmentLink({ attachment }: { attachment: AcademyAttachment }) {
         rel="noopener noreferrer"
         className="flex items-center gap-3 px-4 py-3 hover:bg-muted focus-visible:outline-2"
       >
-        <FileText aria-hidden="true" className="size-5 shrink-0 text-primary" />
+        <FileText aria-hidden="true" className="size-5 shrink-0 text-link" />
         <span className="min-w-0 flex-1">
           <span className="block break-words font-medium underline-offset-4 hover:underline">{attachment.name}</span>
           {details && <span className="block text-muted-foreground text-sm">{details}</span>}
@@ -129,21 +129,27 @@ function AttachmentLink({ attachment }: { attachment: AcademyAttachment }) {
 /** The association pastes links in its texts: make them clickable. */
 function Linkified({ text }: { text: string }) {
   const parts = text.split(/(https?:\/\/[^\s)]+)/g);
-  return parts.map((part, index) =>
-    /^https?:\/\//.test(part) ? (
-      <a
-        // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
-        key={index}
-        href={part}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="break-all text-primary underline underline-offset-4"
-      >
-        {part}
-      </a>
-    ) : (
+  return parts.map((part, index) => {
+    if (!/^https?:\/\//.test(part)) {
       // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
-      <Fragment key={index}>{part}</Fragment>
-    ),
-  );
+      return <Fragment key={index}>{part}</Fragment>;
+    }
+    // "voir https://repousse.fr/guide." : the full stop ends the sentence, not the address.
+    const url = part.replace(/[.,;:!?»"']+$/, "");
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
+      <Fragment key={index}>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          // The brand colour is a light yellow-green: too pale for text on white.
+          className="break-all text-link underline underline-offset-4"
+        >
+          {url}
+        </a>
+        {part.slice(url.length)}
+      </Fragment>
+    );
+  });
 }

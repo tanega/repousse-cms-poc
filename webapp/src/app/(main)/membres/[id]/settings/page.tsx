@@ -387,7 +387,7 @@ function EngagementsSection() {
                   <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div>
                     <p className="font-semibold">
-                      {role.id} : <span className={cn(active ? "text-primary" : "text-muted-foreground")}>{label}</span>
+                      {role.id} : <span className={cn(active ? "text-foreground" : "text-muted-foreground")}>{label}</span>
                     </p>
                     <p className="text-muted-foreground text-sm">{role.description}</p>
                   </div>
@@ -412,7 +412,10 @@ function EngagementsSection() {
                     className="shrink-0"
                     disabled={isPending}
                     onClick={() =>
-                      run(() => join(role.id), "C'est fait : vous pouvez réserver des plants aux distributions.")
+                      run(
+                        () => join(role.id),
+                        "C'est noté. Décrivez votre projet dans « Mes projets » pour pouvoir réserver des arbres.",
+                      )
                     }
                   >
                     Devenir adoptant·e

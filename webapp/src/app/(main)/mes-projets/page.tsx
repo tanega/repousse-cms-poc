@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useForm } from "@tanstack/react-form";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import * as z from "zod";
 
@@ -89,10 +89,23 @@ export default function MesProjetsPage() {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // Until the list arrives we don't know whether this is a first visit.
+  const [loaded, setLoaded] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const adoptant = user?.profiles.find((profile) => profile.profile_type === "adoptant");
+  const hasProjects = projects.length > 0;
 
   async function load() {
-    setProjects(await fetchProjects());
+    try {
+      setProjects(await fetchProjects());
+    } finally {
+      setLoaded(true);
+    }
+  }
+
+  function openForm() {
+    setShowForm(true);
+    requestAnimationFrame(() => document.getElementById("projet-nom")?.focus());
   }
 
   useEffect(() => {
@@ -128,6 +141,7 @@ export default function MesProjetsPage() {
       setName("");
       setAddress("");
       setDesiredTrees("");
+      setShowForm(false);
       toast.success("Projet créé.");
       await load();
     } catch (err) {
@@ -148,86 +162,6 @@ export default function MesProjetsPage() {
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Nouveau projet</CardTitle>
-          <CardDescription>Avec votre premier projet, vous devenez adoptant·e : vous pourrez réserver des arbres.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div>
-            <Label htmlFor="projet-nom">Nom du projet</Label>
-            <Input id="projet-nom" value={name} onChange={(event) => setName(event.target.value)} placeholder="Haie du jardin" />
-          </div>
-          <div>
-            <Label htmlFor="projet-adresse">Adresse</Label>
-            <AdresseSearchBox
-              id="projet-adresse"
-              value={address}
-              placeholder="12 rue des Lilas, Nantes"
-              onInputChange={(value) => {
-                setAddress(value);
-                setLat(null);
-                setLng(null);
-              }}
-              onSelect={(suggestion) => {
-                setAddress(suggestion.label);
-                setLat(suggestion.lat);
-                setLng(suggestion.lng);
-              }}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <Label>Niveau</Label>
-              <Select value={planterLevel} onValueChange={setPlanterLevel}>
-                <SelectTrigger aria-label="Niveau du planteur"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="debutant">Débutant·e</SelectItem>
-                  <SelectItem value="experimente">Expérimenté·e</SelectItem>
-                  <SelectItem value="professionnel">Professionnel·le</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Paillage</Label>
-              <Select value={mulch} onValueChange={setMulch}>
-                <SelectTrigger aria-label="Paillage"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="paille">Paille</SelectItem>
-                  <SelectItem value="brf">BRF</SelectItem>
-                  <SelectItem value="aucun">Pas encore</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Type de lieu</Label>
-              <Select value={placeKind} onValueChange={setPlaceKind}>
-                <SelectTrigger aria-label="Type de lieu"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PLACE_KINDS.map(([value, label]) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="projet-arbres">Nombre d'arbres que vous aimeriez planter cette année</Label>
-            <Input
-              id="projet-arbres"
-              type="number"
-              min={1}
-              value={desiredTrees}
-              onChange={(event) => setDesiredTrees(event.target.value)}
-              placeholder="Sur ce projet"
-            />
-          </div>
-          <Button disabled={busy} onClick={submit}>
-            {busy ? "Création…" : "Créer mon projet"}
-          </Button>
-        </CardContent>
-      </Card>
-
       {projects.map((project) => (
         <ProjectCard
           key={project.id}
@@ -237,6 +171,106 @@ export default function MesProjetsPage() {
           onRemoved={() => setProjects((current) => current.filter((p) => p.id !== project.id))}
         />
       ))}
+
+      {loaded && hasProjects && !showForm && (
+        <Button variant="outline" className="self-start" onClick={openForm}>
+          <Plus aria-hidden="true" />
+          Ajouter un autre projet
+        </Button>
+      )}
+
+      {loaded && (!hasProjects || showForm) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{hasProjects ? "Un autre projet" : "Nouveau projet"}</CardTitle>
+            <CardDescription>
+              {hasProjects
+                ? "Par exemple chez un proche, ou une haie."
+                : "Avec votre premier projet, vous devenez adoptant·e : vous pourrez réserver des arbres."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <Label htmlFor="projet-nom">Nom du projet</Label>
+              <Input id="projet-nom" value={name} onChange={(event) => setName(event.target.value)} placeholder="Haie du jardin" />
+            </div>
+            <div>
+              <Label htmlFor="projet-adresse">Adresse</Label>
+              <AdresseSearchBox
+                id="projet-adresse"
+                value={address}
+                placeholder="12 rue des Lilas, Nantes"
+                onInputChange={(value) => {
+                  setAddress(value);
+                  setLat(null);
+                  setLng(null);
+                }}
+                onSelect={(suggestion) => {
+                  setAddress(suggestion.label);
+                  setLat(suggestion.lat);
+                  setLng(suggestion.lng);
+                }}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <Label>Niveau</Label>
+                <Select value={planterLevel} onValueChange={setPlanterLevel}>
+                  <SelectTrigger aria-label="Niveau du planteur"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="debutant">Débutant·e</SelectItem>
+                    <SelectItem value="experimente">Expérimenté·e</SelectItem>
+                    <SelectItem value="professionnel">Professionnel·le</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Paillage</Label>
+                <Select value={mulch} onValueChange={setMulch}>
+                  <SelectTrigger aria-label="Paillage"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="paille">Paille</SelectItem>
+                    <SelectItem value="brf">BRF</SelectItem>
+                    <SelectItem value="aucun">Pas encore</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Type de lieu</Label>
+                <Select value={placeKind} onValueChange={setPlaceKind}>
+                  <SelectTrigger aria-label="Type de lieu"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PLACE_KINDS.map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="projet-arbres">Nombre d'arbres que vous aimeriez planter cette année</Label>
+              <Input
+                id="projet-arbres"
+                type="number"
+                min={1}
+                value={desiredTrees}
+                onChange={(event) => setDesiredTrees(event.target.value)}
+                placeholder="Sur ce projet"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy} onClick={submit}>
+                {busy ? "Création…" : "Créer mon projet"}
+              </Button>
+              {hasProjects && (
+                <Button variant="outline" onClick={() => setShowForm(false)}>
+                  Annuler
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -261,6 +295,7 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
   const [plantings, setPlantings] = useState<ProjectPlanting[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
   const [reports, setReports] = useState<TreeReport[]>([]);
   const [note, setNote] = useState("");
   const [reason, setReason] = useState(DEATH_REASONS[0]);
@@ -297,6 +332,17 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
     }
   }
 
+  // The button and the form replace each other: move the keyboard focus along.
+  function startEditing() {
+    setEditing(true);
+    requestAnimationFrame(() => document.getElementById(`nom-${project.id}`)?.focus());
+  }
+
+  function stopEditing() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+
   // Once trees are attached the project is part of the association's records,
   // and a historical project received its trees before Baobab.
   const canRemove = isOwner && !project.historical && plantings !== null && plantings.length === 0;
@@ -313,16 +359,18 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
         </div>
         {isOwner && !editing && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Button ref={editButton} variant="outline" onClick={startEditing}>
               <Pencil aria-hidden="true" />
               Modifier
+              <span className="sr-only"> le projet {project.name}</span>
             </Button>
             {canRemove && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="sm" disabled={removing}>
+                  <Button variant="outline" disabled={removing}>
                     <Trash2 aria-hidden="true" />
                     Supprimer
+                    <span className="sr-only"> le projet {project.name}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
@@ -346,10 +394,10 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
         {editing && (
           <ProjectEditForm
             project={project}
-            onCancel={() => setEditing(false)}
+            onCancel={stopEditing}
             onSaved={(updated) => {
               onChanged(updated);
-              setEditing(false);
+              stopEditing();
             }}
           />
         )}

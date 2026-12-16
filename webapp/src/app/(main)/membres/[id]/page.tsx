@@ -174,7 +174,7 @@ export default function MemberProfilePage() {
                 )}
                 {!holdsProfile("adoptant") && (
                   <Button asChild size="lg" variant="outline">
-                    <Link href="/mes-projets">Devenir adoptant</Link>
+                    <Link href="/mes-projets">Devenir adoptant·e</Link>
                   </Button>
                 )}
                 {user?.adhesion_active ? (
@@ -219,7 +219,7 @@ export default function MemberProfilePage() {
           {hostFamily && <TabsTrigger value="nurseries">Nurseries</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="profil" className="mt-4">
+        <TabsContent value="profil" className="mt-4 space-y-3">
           {hostFamily ? (
             <HostFamilyCard profile={hostFamily} taxa={taxa} visible={visible} />
           ) : (
@@ -237,6 +237,9 @@ export default function MemberProfilePage() {
                 )}
               </CardContent>
             </Card>
+          )}
+          {!hostFamily && seesGiftHistory && (profile.given_trees?.length ?? 0) > 0 && (
+            <GivenTreesHistory entries={profile.given_trees ?? []} isOwnProfile={canEdit} />
           )}
         </TabsContent>
 

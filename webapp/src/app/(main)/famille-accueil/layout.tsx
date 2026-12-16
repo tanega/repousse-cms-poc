@@ -1,1 +1,2 @@
-export { OptionalMemberShell as default } from "@/components/layout/optional-member-shell";
+// Same chrome as the member pages (sidebar, header, member-only guard).
+export { default } from "../membres/layout";

@@ -23,7 +23,7 @@ import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { useEngagementProfiles } from "@/lib/engagement/use-engagement-profiles";
 
 const HOW_IT_WORKS = [
-  "Vous faites la demande ci-dessous : votre lieu d'accueil, quelques conditions à cocher, et combien de plants vous pouvez garder.",
+  "Vous faites la demande : votre lieu d'accueil, quelques conditions à cocher, et combien de plants vous pouvez garder.",
   "L'équipe de l'association la regarde et la valide.",
   "Vous indiquez ensuite dans « Mes nurseries » les plants que vous accueillez.",
 ];
@@ -120,9 +120,25 @@ export default function FamilleAccueilPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             <HostFamilyForm />
-            <Button variant="outline" disabled={isPending} onClick={cancel}>
-              Annuler ma demande
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" disabled={isPending}>
+                  Annuler ma demande
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Annuler votre demande ?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    L'équipe ne la recevra pas. Vous pourrez en refaire une plus tard.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Garder ma demande</AlertDialogCancel>
+                  <AlertDialogAction onClick={cancel}>Annuler la demande</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </CardContent>
         </Card>
       )}
@@ -137,7 +153,7 @@ export default function FamilleAccueilPage() {
             <CardDescription>
               {status === "rejected"
                 ? `Votre demande précédente n'a pas été retenue${rejectionReasonOf("Famille d'accueil") ? ` : ${rejectionReasonOf("Famille d'accueil")}` : "."}`
-                : "Une seule fois. Les plants s'ajoutent après la validation."}
+                : "Ce formulaire ne se remplit qu'une fois. Vous indiquerez vos plants après la validation."}
             </CardDescription>
           </CardHeader>
           <CardContent>
