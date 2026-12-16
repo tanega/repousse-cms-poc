@@ -82,7 +82,7 @@ export function NavUser({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href="/membres/me/settings?tab=notifications">
+                <Link href="/membres/me/settings#notifications">
                   <MessageSquareDot />
                   Notifications
                 </Link>

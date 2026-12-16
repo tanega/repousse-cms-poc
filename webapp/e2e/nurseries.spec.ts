@@ -14,31 +14,34 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
     test.use({ storageState: "e2e/.auth/member.json" });
 
     test("asks to join the Famille d'accueil profile and waits for validation", async ({ page }) => {
-      await page.goto("/membres/me/settings");
-
+      // Settings is one page now: the visibility switch is shown without opening a tab.
       // Profile defaults to private — that's what makes the coordinator check below meaningful.
-      await page.getByRole("button", { name: "Profil", exact: true }).click();
+      await page.goto("/membres/me/settings");
       await expect(page.getByRole("switch", { name: "Profil public" })).not.toBeChecked();
 
-      await page.getByRole("button", { name: "Mes rôles dans l'asso" }).click();
-      const card = page.locator('[data-slot="card"]').filter({ hasText: "Famille d'accueil" }).last();
+      // Becoming a host family has its own page.
+      await page.goto("/famille-accueil");
 
       // Start from "not a host family" so the request flow is actually exercised
       // (the dev seed may already have the profile active).
-      const deactivate = card.getByRole("button", { name: "Désactiver" });
-      if (await deactivate.isVisible().catch(() => false)) {
-        await deactivate.click();
+      const stepDown = page.getByRole("button", { name: "Ne plus être famille d'accueil" });
+      if (await stepDown.isVisible().catch(() => false)) {
+        await stepDown.click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
       }
 
-      // Joining needs the hosting details first: the admins review them.
-      await card.getByRole("button", { name: "Rejoindre" }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: "Envoyer ma demande" }).click();
-      await expect(dialog.getByText("Indiquez votre capacité d'accueil")).toBeVisible();
+      // Until then, the menu offers the way in.
+      const sidebar = page.locator('[data-sidebar="sidebar"]');
+      await expect(sidebar.getByRole("link", { name: "Devenir famille d'accueil" })).toBeVisible();
 
-      await dialog.locator("#hosting_capacity").fill("120");
-      await dialog.locator("#hosting_address").fill("12 rue des Lilas, 75020 Paris");
-      await dialog.locator("#hosting_phone").fill("0612345678");
+      // Joining needs the hosting details first: the admins review them.
+      const form = page.locator('[data-slot="card"]').filter({ hasText: "Faire ma demande" });
+      await form.getByRole("button", { name: "Envoyer ma demande" }).click();
+      await expect(form.getByText("Indiquez votre capacité d'accueil")).toBeVisible();
+
+      await form.locator("#hosting_capacity").fill("120");
+      await form.locator("#hosting_address").fill("12 rue des Lilas, 75020 Paris");
+      await form.locator("#hosting_phone").fill("0612345678");
       for (const label of [
         "Je vis dans le département 44",
         "Je vis sur place et peux arroser pendant les canicules, ou me faire remplacer",
@@ -49,11 +52,13 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
         "J'accepte que Repousse conserve ces informations",
         "Je n'habite pas un secteur qui a déjà assez de familles d'accueil",
       ]) {
-        await dialog.getByRole("checkbox", { name: label }).check();
+        await form.getByRole("checkbox", { name: label }).check();
       }
-      await dialog.getByRole("button", { name: "Envoyer ma demande" }).click();
+      await form.getByRole("button", { name: "Envoyer ma demande" }).click();
       await expect(page.getByText("Demande envoyée aux administrateurs.")).toBeVisible();
-      await expect(card.getByRole("button", { name: "En attente de validation" })).toBeDisabled();
+      // The same page now shows where the request stands.
+      await expect(page.getByText("Demande envoyée", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Annuler ma demande" })).toBeVisible();
     });
   });
 
@@ -88,8 +93,8 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
       await expect(page.getByText(/Votre demande est acceptée : Famille d'accueil/).first()).toBeVisible();
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: "Mes rôles dans l'asso" }).click();
-      await expect(page.getByRole("button", { name: "Désactiver" }).last()).toBeVisible();
+      await page.goto("/famille-accueil");
+      await expect(page.getByText("Vous êtes famille d'accueil. Merci !")).toBeVisible();
 
       // The hosting-details form only renders once the profile is active.
       await expect(page.getByText("Mes capacités d'accueil", { exact: true })).toBeVisible();
@@ -97,8 +102,10 @@ test.describe("Famille d'accueil — profil d'engagement et nurseries", () => {
       await page.getByRole("button", { name: "Enregistrer mes capacités d'accueil" }).click();
       await expect(page.getByText("Informations d'accueil enregistrées.")).toBeVisible();
 
-      // The sidebar entry is gated on the profile being active.
-      const nurseriesLink = page.getByRole("link", { name: "Mes nurseries" });
+      // The sidebar swaps "Devenir famille d'accueil" for "Mes nurseries" once the profile is active.
+      const sidebar = page.locator('[data-sidebar="sidebar"]');
+      await expect(sidebar.getByRole("link", { name: "Devenir famille d'accueil" })).toHaveCount(0);
+      const nurseriesLink = sidebar.getByRole("link", { name: "Mes nurseries" });
       await expect(nurseriesLink).toBeVisible();
       await nurseriesLink.click();
       await expect(page).toHaveURL(/\/mes-nurseries/);

@@ -9,6 +9,7 @@ import {
   GraduationCap,
   HeartHandshake,
   Home,
+  HousePlus,
   Kanban,
   LayoutDashboard,
   Leaf,
@@ -19,9 +20,11 @@ import {
   Map,
   MessageSquare,
   Package,
+  Settings,
   Sprout,
   TreePine,
   UserCheck,
+  UserRound,
   Users,
   UsersRound,
   Warehouse,
@@ -45,6 +48,8 @@ export interface NavSubItem {
   minRole?: UserRole;
   /** Engagement profile required to see this item. Omit for every member. */
   requiresProfile?: ProfileType;
+  /** Hide this item once the member holds this profile (e.g. "Devenir famille d'accueil"). */
+  hiddenWithProfile?: ProfileType;
   /** Only for members an admin lets record handovers (`handover_volunteer`). */
   requiresHandover?: boolean;
 }
@@ -62,6 +67,8 @@ interface NavItemBase {
   hiddenFromMinRole?: UserRole;
   /** Engagement profile required to see this item. Omit for every member. */
   requiresProfile?: ProfileType;
+  /** Hide this item once the member holds this profile (e.g. "Devenir famille d'accueil"). */
+  hiddenWithProfile?: ProfileType;
   /** Only for members an admin lets record handovers (`handover_volunteer`). */
   requiresHandover?: boolean;
 }
@@ -103,11 +110,11 @@ export const sidebarItems: NavGroup[] = [
         minRole: "admin",
       },
       {
-        id: "mes-nurseries",
-        title: "Mes nurseries",
-        url: "/mes-nurseries",
-        icon: Sprout,
-        requiresProfile: "host_family",
+        id: "mes-projets",
+        title: "Projets de plantation",
+        url: "/mes-projets",
+        icon: TreePine,
+        requiresProfile: "adoptant",
       },
       {
         id: "distributions",
@@ -117,11 +124,20 @@ export const sidebarItems: NavGroup[] = [
         requiresProfile: "adoptant",
       },
       {
-        id: "mes-projets",
-        title: "Projets de plantation",
-        url: "/mes-projets",
-        icon: TreePine,
-        requiresProfile: "adoptant",
+        id: "mes-nurseries",
+        title: "Mes nurseries",
+        url: "/mes-nurseries",
+        icon: Sprout,
+        requiresProfile: "host_family",
+      },
+      {
+        // Until the request is approved: the page shows where it stands.
+        id: "famille-accueil",
+        title: "Devenir famille d'accueil",
+        url: "/famille-accueil",
+        icon: HousePlus,
+        hiddenWithProfile: "host_family",
+        hiddenFromMinRole: "admin",
       },
       {
         // Admins have their own entry under Administration.
@@ -130,6 +146,26 @@ export const sidebarItems: NavGroup[] = [
         url: "/remise",
         icon: ClipboardCheck,
         requiresHandover: true,
+        hiddenFromMinRole: "admin",
+      },
+    ],
+  },
+  {
+    id: 7,
+    label: "Mon compte",
+    items: [
+      {
+        id: "mon-profil",
+        title: "Mon profil",
+        url: "/membres/me",
+        icon: UserRound,
+        hiddenFromMinRole: "admin",
+      },
+      {
+        id: "parametres",
+        title: "Paramètres",
+        url: "/membres/me/settings",
+        icon: Settings,
         hiddenFromMinRole: "admin",
       },
     ],
@@ -275,7 +311,8 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 4,
-    label: "Académie",
+    // The client's wording: one place for every help page.
+    label: "Pour vous aider",
     items: [
       {
         id: "academie-guide",
@@ -435,6 +472,7 @@ export function filterNavByAccess(
           (!item.minRole || (role && hasMinRole(role, item.minRole))) &&
           (!item.hiddenFromMinRole || !role || !hasMinRole(role, item.hiddenFromMinRole)) &&
           (!item.requiresProfile || (profiles ?? []).includes(item.requiresProfile)) &&
+          (!item.hiddenWithProfile || !(profiles ?? []).includes(item.hiddenWithProfile)) &&
           (!item.requiresHandover || canHandover),
       ),
     }))

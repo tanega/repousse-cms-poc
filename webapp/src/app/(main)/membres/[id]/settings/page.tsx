@@ -2,23 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import Link from "next/link";
+
 import { useForm } from "@tanstack/react-form";
-import { Bell, CircleUser, Home, KeyRound, Layers, Settings2, TreePine, Upload, Users } from "lucide-react";
+import { Bell, CircleUser, Home, KeyRound, Layers, Settings2, TreePine, Upload } from "lucide-react";
 import { toast } from "sonner";
 import * as z from "zod";
 
 import { HankoProfile } from "@/components/auth/hanko-profile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -30,8 +24,6 @@ import { useEngagementProfiles } from "@/lib/engagement/use-engagement-profiles"
 import { cn } from "@/lib/utils";
 import { useCurrentUserStore } from "@/stores/current-user/current-user-store";
 
-import { HostFamilyForm } from "./_components/host-family-form";
-
 const ACCEPTED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_AVATAR_BYTES = 5_000_000;
 
@@ -40,60 +32,61 @@ const accountFormSchema = z.object({
   last_name: z.string().trim().min(1, "Le nom est requis"),
 });
 
-type SettingsTab = "account" | "security" | "profile" | "engagements" | "notifications";
+type LegacyTab = "account" | "security" | "profile" | "engagements" | "notifications";
 
-const navItems: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
-  { id: "account", label: "Compte", icon: <Settings2 className="size-4" /> },
-  { id: "security", label: "Connexion et sécurité", icon: <KeyRound className="size-4" /> },
-  { id: "profile", label: "Profil", icon: <CircleUser className="size-4" /> },
-  { id: "engagements", label: "Mes rôles dans l'asso", icon: <Layers className="size-4" /> },
-  { id: "notifications", label: "Notifications", icon: <Bell className="size-4" /> },
+// One page, every section visible: members no longer have to guess which tab hides what.
+// `tab` keeps the old ?tab= links (bookmarks, e-mails) landing on the right section.
+const sections: { id: string; tab: LegacyTab; label: string; icon: React.ReactNode }[] = [
+  { id: "compte", tab: "account", label: "Mon compte", icon: <Settings2 className="size-4" /> },
+  { id: "roles", tab: "engagements", label: "Mes rôles", icon: <Layers className="size-4" /> },
+  { id: "notifications", tab: "notifications", label: "Notifications", icon: <Bell className="size-4" /> },
+  { id: "visibilite", tab: "profile", label: "Visibilité du profil", icon: <CircleUser className="size-4" /> },
+  { id: "connexion", tab: "security", label: "Connexion et sécurité", icon: <KeyRound className="size-4" /> },
 ];
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>("account");
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    const target = sections.find((section) => section.tab === tab)?.id ?? window.location.hash.slice(1);
+    if (target) document.getElementById(target)?.scrollIntoView({ block: "start" });
+  }, []);
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Page title */}
+    <div className="max-w-3xl space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold">Paramètres</h1>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Gérez les paramètres de votre compte et vos préférences de notification.
+        <h1 className="font-semibold text-2xl">Paramètres</h1>
+        <p className="mt-1 text-muted-foreground">
+          Tout est sur cette page. Faites défiler, ou allez directement à une rubrique :
         </p>
-      </div>
-      <Separator />
-
-      <div className="flex flex-col gap-8 sm:flex-row">
-        {/* Left nav */}
-        <nav className="flex shrink-0 flex-col gap-1 sm:w-48">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                activeTab === item.id
-                  ? "bg-accent text-accent-foreground font-medium"
-                  : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-              )}
+        <nav aria-label="Rubriques des paramètres" className="mt-4 flex flex-wrap gap-2">
+          {sections.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {item.icon}
-              {item.label}
-            </button>
+              {section.icon}
+              {section.label}
+            </a>
           ))}
         </nav>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          {activeTab === "account" && <AccountSection />}
-          {activeTab === "security" && <SecuritySection />}
-          {activeTab === "profile" && <ProfileSection />}
-          {activeTab === "engagements" && <EngagementsSection />}
-          {activeTab === "notifications" && <NotificationsSection />}
-        </div>
       </div>
+
+      <section id="compte" className="scroll-mt-20">
+        <AccountSection />
+      </section>
+      <section id="roles" className="scroll-mt-20">
+        <EngagementsSection />
+      </section>
+      <section id="notifications" className="scroll-mt-20">
+        <NotificationsSection />
+      </section>
+      <section id="visibilite" className="scroll-mt-20">
+        <ProfileSection />
+      </section>
+      <section id="connexion" className="scroll-mt-20">
+        <SecuritySection />
+      </section>
     </div>
   );
 }
@@ -199,7 +192,7 @@ function AccountSection() {
 
   return (
     <div>
-      <SectionHeader title="Compte" description="Mettez à jour les paramètres de votre compte." />
+      <SectionHeader title="Mon compte" description="Votre photo, votre prénom et votre nom." />
       <form
         className="space-y-5 max-w-lg"
         onSubmit={(e) => {
@@ -305,7 +298,7 @@ function ProfileSection() {
   return (
     <div>
       <SectionHeader
-        title="Profil"
+        title="Visibilité du profil"
         description="Qui peut consulter votre profil et les ressources qui y sont rattachées."
       />
       <div className="space-y-4 max-w-lg">
@@ -331,326 +324,129 @@ function ProfileSection() {
   );
 }
 
-type EngagementProfile = {
-  id: EngagementProfileId;
-  icon: React.ElementType;
-  colorClass: string;
-  bgClass: string;
-  borderClass: string;
-  description: string;
-  unlocks: string[];
-  steps: string[];
-  isDefault: boolean;
+const STATUS_LABELS: Record<"pending" | "rejected", string> = {
+  pending: "Demande en cours",
+  rejected: "Demande refusée",
 };
 
-const engagementProfiles: EngagementProfile[] = [
-  {
-    id: "Bénévole",
-    icon: Users,
-    colorClass: "text-muted-foreground",
-    bgClass: "bg-muted/60",
-    borderClass: "border-border",
-    description:
-      "Profil par défaut. Vous participez aux ateliers, suivez les activités et restez informé·e de la vie de l'association.",
-    unlocks: ["Calendrier des ateliers", "Actualités de l'association", "Espace membre", "Tableau de bord personnel"],
-    steps: ["Inscription", "Activation du compte", "Onboarding guidé", "Accès à l'espace membre"],
-    isDefault: true,
-  },
+type RoleCard = {
+  id: Exclude<EngagementProfileId, "Bénévole">;
+  icon: React.ElementType;
+  description: string;
+};
+
+// Plain words for every member: what the role is for, nothing about "profils" or "parcours".
+const roleCards: RoleCard[] = [
   {
     id: "Adoptant",
     icon: TreePine,
-    colorClass: "text-emerald-600 dark:text-emerald-400",
-    bgClass: "bg-emerald-500/8",
-    borderClass: "border-emerald-500/20",
-    description:
-      "Réservez des plants lors des distributions et créez vos projets de plantation personnels ou collectifs.",
-    unlocks: [
-      "Réservation de plants",
-      "Création de projets de plantation",
-      "Suivi des plantations",
-      "Page profil publique",
-    ],
-    steps: [
-      "Activation du profil",
-      "Complétion des infos (localisation, espèces)",
-      "Accès aux distributions",
-      "Cycle plantation → suivi → rapport",
-    ],
-    isDefault: false,
+    description: "Vous réservez des plants aux distributions pour vos projets de plantation.",
   },
   {
     id: "Famille d'accueil",
     icon: Home,
-    colorClass: "text-violet-600 dark:text-violet-400",
-    bgClass: "bg-violet-500/8",
-    borderClass: "border-violet-500/20",
-    description:
-      "Hébergez et prenez soin de jeunes plants avant leur distribution. Rôle logistique clé pour la conservation des espèces.",
-    unlocks: [
-      "Assignation de lots de plants",
-      "Fiche d'hébergement",
-      "Contact direct coordinateurs",
-      "Historique d'accueil",
-    ],
-    steps: [
-      "Activation du profil",
-      "Renseignement des capacités d'accueil",
-      "Visibilité des coordinateurs",
-      "Accueil → suivi → remise",
-    ],
-    isDefault: false,
+    description: "Vous gardez de jeunes plants chez vous jusqu'à leur distribution.",
   },
 ];
 
-/** Adoptant is switched on at once; Famille d'accueil waits for the team's approval. */
-function joinedMessage(id: EngagementProfileId): string | undefined {
-  if (id === "Bénévole") return undefined;
-  if (id === "Adoptant") return "C'est fait : vous pouvez réserver des plants aux distributions.";
-  return "Demande envoyée à l'équipe de l'association.";
-}
-
 function EngagementsSection() {
-  const { isActive, join, deactivate, cancelRequest, statusOf, rejectionReasonOf, isPending } = useEngagementProfiles();
-  // Famille d'accueil can't be requested blind: the member fills in their hosting details first.
-  const [hostRequestOpen, setHostRequestOpen] = useState(false);
+  const { isActive, join, deactivate, statusOf, isPending } = useEngagementProfiles();
 
-  async function run(action: () => Promise<void>, success?: string) {
+  async function run(action: () => Promise<void>, success: string) {
     try {
       await action();
-      if (success) toast.success(success);
+      toast.success(success);
     } catch (err) {
       // e.g. the API refuses to drop Famille d'accueil while nurseries remain.
-      toast.error(err instanceof Error ? err.message : "Échec de la mise à jour du profil.");
+      toast.error(err instanceof Error ? err.message : "Échec de la mise à jour.");
     }
   }
 
   return (
     <div>
       <SectionHeader
-        title="Mes rôles dans l'asso"
-        description="Choisissez comment vous participez à l'association. Vous pouvez changer d'avis à tout moment."
+        title="Mes rôles dans l'association"
+        description="Comment vous participez. Vous pouvez changer d'avis à tout moment."
       />
-      <div className="space-y-4">
-        {engagementProfiles.filter((profile) => profile.id !== "Bénévole").map((profile) => {
-          const Icon = profile.icon;
-          const active = isActive(profile.id);
-          const status = statusOf(profile.id);
-          const awaiting = status === "pending";
-          const rejectionReason = status === "rejected" ? rejectionReasonOf(profile.id) : null;
+      <div className="space-y-3">
+        {roleCards.map((role) => {
+          const Icon = role.icon;
+          const active = isActive(role.id);
+          const status = statusOf(role.id);
+          let label = "Non";
+          if (active) label = "Oui";
+          else if (status === "pending" || status === "rejected") label = STATUS_LABELS[status];
+          let hostLink = "Devenir famille d'accueil";
+          if (active) hostLink = "Mes informations d'accueil";
+          else if (status === "pending") hostLink = "Voir ma demande";
+          const isHostFamily = role.id === "Famille d'accueil";
           return (
-            <Card
-              key={profile.id}
-              className={cn("border transition-colors", active ? profile.borderClass : "border-border")}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                        active ? profile.bgClass : "bg-muted/40",
-                      )}
-                    >
-                      <Icon className={cn("size-4", active ? profile.colorClass : "text-muted-foreground")} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <CardTitle className="text-sm">{profile.id}</CardTitle>
-                        {active ? (
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 text-xs dark:text-emerald-400"
-                          >
-                            Actif
-                          </Badge>
-                        ) : awaiting ? (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500/20 bg-amber-500/10 text-amber-600 text-xs dark:text-amber-400"
-                          >
-                            En attente de validation
-                          </Badge>
-                        ) : status === "rejected" ? (
-                          <Badge
-                            variant="outline"
-                            className="border-destructive/20 bg-destructive/10 text-destructive text-xs"
-                          >
-                            Demande refusée
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-muted-foreground text-xs">
-                            Inactif
-                          </Badge>
-                        )}
-                        {profile.isDefault && (
-                          <Badge variant="outline" className="text-muted-foreground text-xs">
-                            Par défaut
-                          </Badge>
-                        )}
-                      </div>
-                      <CardDescription className="mt-0.5 text-xs leading-snug">{profile.description}</CardDescription>
-                      {rejectionReason && (
-                        <p className="mt-1 text-destructive text-xs">Motif du refus : {rejectionReason}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Button
-                      size="sm"
-                      variant={active || awaiting ? "outline" : "default"}
-                      disabled={profile.isDefault || awaiting || isPending}
-                      onClick={() => {
-                        if (!active && profile.id === "Famille d'accueil") {
-                          setHostRequestOpen(true);
-                          return;
-                        }
-                        void run(
-                          () => (active ? deactivate(profile.id) : join(profile.id)),
-                          active ? undefined : joinedMessage(profile.id),
-                        );
-                      }}
-                    >
-                      {profile.isDefault
-                        ? "Profil par défaut"
-                        : active
-                          ? "Désactiver"
-                          : awaiting
-                            ? "En attente de validation"
-                            : "Rejoindre"}
-                    </Button>
-                    {awaiting && (
-                      <Button
-                        size="sm"
-                        variant="link"
-                        className="h-auto p-0 text-xs"
-                        disabled={isPending}
-                        onClick={() => run(() => cancelRequest(profile.id), "Demande annulée.")}
-                      >
-                        Annuler la demande
-                      </Button>
-                    )}
+            <Card key={role.id}>
+              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">
+                      {role.id} : <span className={cn(active ? "text-primary" : "text-muted-foreground")}>{label}</span>
+                    </p>
+                    <p className="text-muted-foreground text-sm">{role.description}</p>
                   </div>
                 </div>
-              </CardHeader>
-              {active && (
-                <CardContent className="pt-0">
-                  <Separator className="mb-4" />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <p className="mb-2 font-medium text-xs uppercase tracking-wide text-muted-foreground">
-                        Ce profil débloque
-                      </p>
-                      <ul className="space-y-1">
-                        {profile.unlocks.map((item) => (
-                          <li key={item} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <span
-                              className={cn(
-                                "size-1.5 shrink-0 rounded-full",
-                                active
-                                  ? profile.colorClass.replace("text-", "bg-").replace("dark:text-", "dark:bg-")
-                                  : "bg-muted-foreground",
-                              )}
-                            />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <p className="mb-2 font-medium text-xs uppercase tracking-wide text-muted-foreground">Parcours</p>
-                      <ol className="space-y-1">
-                        {profile.steps.map((step, i) => (
-                          <li key={step} className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span
-                              className={cn(
-                                "flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
-                                active ? profile.bgClass : "bg-muted/60",
-                                active ? profile.colorClass : "text-muted-foreground",
-                              )}
-                            >
-                              {i + 1}
-                            </span>
-                            {step}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  </div>
-                  {profile.id === "Famille d'accueil" && (
-                    <>
-                      <Separator className="my-4" />
-                      <HostFamilyForm />
-                    </>
-                  )}
-                </CardContent>
-              )}
-              {awaiting && profile.id === "Famille d'accueil" && (
-                <CardContent className="pt-0">
-                  <Separator className="mb-4" />
-                  <p className="mb-3 text-muted-foreground text-xs">
-                    Les administrateurs consultent ces informations avant de valider votre demande : vous pouvez les
-                    compléter tant qu'elle est en attente.
-                  </p>
-                  <HostFamilyForm />
-                </CardContent>
-              )}
+                {isHostFamily && (
+                  <Button asChild variant={active ? "outline" : "default"} className="shrink-0">
+                    <Link href="/famille-accueil">{hostLink}</Link>
+                  </Button>
+                )}
+                {!isHostFamily && active && (
+                  <Button
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={isPending}
+                    onClick={() => run(() => deactivate(role.id), "C'est noté : vous n'êtes plus adoptant·e.")}
+                  >
+                    Ne plus être adoptant·e
+                  </Button>
+                )}
+                {!isHostFamily && !active && (
+                  <Button
+                    className="shrink-0"
+                    disabled={isPending}
+                    onClick={() =>
+                      run(() => join(role.id), "C'est fait : vous pouvez réserver des plants aux distributions.")
+                    }
+                  >
+                    Devenir adoptant·e
+                  </Button>
+                )}
+              </CardContent>
             </Card>
           );
         })}
       </div>
-
-      <Dialog open={hostRequestOpen} onOpenChange={setHostRequestOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Rejoindre le parcours Famille d'accueil</DialogTitle>
-            <DialogDescription>
-              Trois informations suffisent : où, un téléphone, et combien de plants. Les arbres s'ajoutent ensuite.
-            </DialogDescription>
-          </DialogHeader>
-          <HostFamilyForm mode="request" onRequested={() => setHostRequestOpen(false)} />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
 
+/**
+ * Was a row of switches that saved nothing (and offered "Nouveaux membres", which
+ * members should never get). Until real preferences exist, say what is sent, honestly.
+ */
 function NotificationsSection() {
   return (
     <div>
-      <SectionHeader title="Notifications" description="Choisissez les notifications que vous souhaitez recevoir." />
-      <div className="space-y-4 max-w-lg">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Notifications par email</CardTitle>
-            <CardDescription className="text-xs">Recevez des mises à jour par email.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              { id: "notif-members", label: "Nouveaux membres", description: "Quand un membre rejoint l'association." },
-              {
-                id: "notif-projects",
-                label: "Mises à jour des projets",
-                description: "Avancement et nouvelles tâches.",
-              },
-              { id: "notif-events", label: "Événements", description: "Rappels d'événements et de plantations." },
-              {
-                id: "notif-digest",
-                label: "Résumé hebdomadaire",
-                description: "Récapitulatif de l'activité de la semaine.",
-              },
-            ].map((item) => (
-              <div key={item.id} className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">{item.label}</p>
-                  <p className="text-muted-foreground text-xs">{item.description}</p>
-                </div>
-                <Switch defaultChecked={item.id !== "notif-digest"} />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Button>Enregistrer les préférences</Button>
-      </div>
+      <SectionHeader title="Notifications" description="Ce que Baobab vous envoie." />
+      <Card>
+        <CardContent className="space-y-2 text-sm">
+          <p>Baobab vous écrit seulement pour ce qui vous concerne :</p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>vos réservations de plants et les rappels avant une distribution ;</li>
+            <li>la réponse à vos demandes (famille d'accueil, nouvelle espèce).</li>
+          </ul>
+          <p className="text-muted-foreground">
+            Vous les retrouvez aussi sous la cloche, en haut de l'écran. Pas de lettre d'information, pas de publicité.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

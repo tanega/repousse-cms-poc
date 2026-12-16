@@ -164,7 +164,7 @@ export default function MemberProfilePage() {
                 )}
                 {!holdsProfile("host_family") && (
                   <Button asChild size="lg" variant="outline">
-                    <Link href={`/membres/${id}/settings`}>Devenir famille d'accueil</Link>
+                    <Link href="/famille-accueil">Devenir famille d'accueil</Link>
                   </Button>
                 )}
                 {!holdsProfile("adoptant") && (
@@ -223,7 +223,7 @@ export default function MemberProfilePage() {
                 {canEdit ? (
                   <>
                     Votre profil est presque vide.{" "}
-                    <Link href={`/membres/${id}/settings`} className="text-link underline underline-offset-4">
+                    <Link href={`/membres/${id}/settings#compte`} className="text-link underline underline-offset-4">
                       Complétez votre profil
                     </Link>
                   </>

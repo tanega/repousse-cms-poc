@@ -2,17 +2,33 @@
 
 import { useEffect, useState } from "react";
 
+import { useForm } from "@tanstack/react-form";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import * as z from "zod";
 
 import { AdresseSearchBox } from "@/app/(main)/admin/projets-plantation/_components/adresse-search-box";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { requestProfile } from "@/lib/api/me";
 import {
+  archiveProject,
   createProject,
   createTreeReport,
   fetchProjectPlantings,
@@ -20,6 +36,7 @@ import {
   fetchTreeReports,
   type ProjectPlanting,
   type TreeReport,
+  updateProject,
 } from "@/lib/api/projects";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import type { Project } from "@/types/project";
@@ -111,7 +128,7 @@ export default function MesProjetsPage() {
       setName("");
       setAddress("");
       setDesiredTrees("");
-      toast.success("Projet créé. Le parcours adoptant est actif s'il ne l'était pas déjà.");
+      toast.success("Projet créé.");
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Échec de la création.");
@@ -134,7 +151,7 @@ export default function MesProjetsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Nouveau projet</CardTitle>
-          <CardDescription>Le parcours adoptant est demandé en même temps, s'il ne l'est pas déjà.</CardDescription>
+          <CardDescription>Avec votre premier projet, vous devenez adoptant·e : vous pourrez réserver des arbres.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div>
@@ -212,20 +229,44 @@ export default function MesProjetsPage() {
       </Card>
 
       {projects.map((project) => (
-        <ProjectCard key={project.id} project={project} />
+        <ProjectCard
+          key={project.id}
+          project={project}
+          isOwner={project.owner_id === user?.id}
+          onChanged={(updated) => setProjects((current) => current.map((p) => (p.id === updated.id ? updated : p)))}
+          onRemoved={() => setProjects((current) => current.filter((p) => p.id !== project.id))}
+        />
       ))}
     </div>
   );
 }
 
-function ProjectCard({ project }: { project: Project }) {
-  const [plantings, setPlantings] = useState<ProjectPlanting[]>([]);
+const editSchema = z.object({
+  name: z.string().trim().min(2, "Donnez un nom à votre projet"),
+  address: z.string(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  desired_tree_count: z.string().regex(/^\d*$/, "Un nombre, ou rien"),
+});
+
+interface ProjectCardProps {
+  project: Project;
+  isOwner: boolean;
+  onChanged: (project: Project) => void;
+  onRemoved: () => void;
+}
+
+function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProps) {
+  // null until loaded: "Supprimer" must not flash before we know no tree was received.
+  const [plantings, setPlantings] = useState<ProjectPlanting[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [reports, setReports] = useState<TreeReport[]>([]);
   const [note, setNote] = useState("");
   const [reason, setReason] = useState(DEATH_REASONS[0]);
 
   useEffect(() => {
-    fetchProjectPlantings(project.id).then(setPlantings).catch(() => setPlantings([]));
+    fetchProjectPlantings(project.id).then(setPlantings).catch(() => setPlantings(null));
     fetchTreeReports(project.id).then(setReports).catch(() => setReports([]));
   }, [project.id]);
 
@@ -244,20 +285,82 @@ function ProjectCard({ project }: { project: Project }) {
     }
   }
 
+  async function remove() {
+    setRemoving(true);
+    try {
+      await archiveProject(project.id);
+      toast.success(`Projet « ${project.name} » supprimé.`);
+      onRemoved();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Échec de la suppression.");
+      setRemoving(false);
+    }
+  }
+
+  // Once trees are attached the project is part of the association's records.
+  const canRemove = isOwner && plantings !== null && plantings.length === 0;
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{project.name}</CardTitle>
-        <CardDescription>
-          {project.address || "Adresse non renseignée"}
-          {project.desired_tree_count ? ` · ${project.desired_tree_count} arbres souhaités cette année` : ""}
-        </CardDescription>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0">
+          <CardTitle className="text-base">{project.name}</CardTitle>
+          <CardDescription>
+            {project.address || "Adresse non renseignée"}
+            {project.desired_tree_count ? ` · ${project.desired_tree_count} arbres souhaités cette année` : ""}
+          </CardDescription>
+        </div>
+        {isOwner && !editing && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Pencil aria-hidden="true" />
+              Modifier
+            </Button>
+            {canRemove && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" disabled={removing}>
+                    <Trash2 aria-hidden="true" />
+                    Supprimer
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Supprimer le projet « {project.name} » ?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Il disparaîtra de votre liste. Aucun arbre ne lui a encore été donné.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Garder le projet</AlertDialogCancel>
+                    <AlertDialogAction onClick={remove}>Supprimer</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-3">
+        {editing && (
+          <ProjectEditForm
+            project={project}
+            onCancel={() => setEditing(false)}
+            onSaved={(updated) => {
+              onChanged(updated);
+              setEditing(false);
+            }}
+          />
+        )}
         <div>
           <p className="font-medium text-sm">Arbres reçus</p>
-          {plantings.length === 0 && <p className="text-muted-foreground text-sm">Aucun arbre rattaché pour l'instant.</p>}
-          {plantings.map((planting) => (
+          {plantings?.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              Aucun arbre rattaché pour l'instant.
+              {isOwner && " Tant que c'est le cas, vous pouvez supprimer ce projet."}
+            </p>
+          )}
+          {(plantings ?? []).map((planting) => (
             <p key={planting.id} className="text-sm">
               {planting.quantity} {planting.common_name ?? "arbres"}
             </p>
@@ -288,6 +391,132 @@ function ProjectCard({ project }: { project: Project }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function ProjectEditForm({
+  project,
+  onCancel,
+  onSaved,
+}: {
+  project: Project;
+  onCancel: () => void;
+  onSaved: (project: Project) => void;
+}) {
+  const form = useForm({
+    defaultValues: {
+      name: project.name,
+      address: project.address ?? "",
+      lat: project.lat,
+      lng: project.lng,
+      desired_tree_count: project.desired_tree_count ? String(project.desired_tree_count) : "",
+    },
+    validators: { onChange: editSchema },
+    onSubmit: async ({ value }) => {
+      try {
+        const updated = await updateProject(project.id, {
+          name: value.name.trim(),
+          address: value.address.trim() || null,
+          lat: value.lat,
+          lng: value.lng,
+          desired_tree_count: value.desired_tree_count ? Number(value.desired_tree_count) : null,
+        });
+        toast.success("Projet mis à jour.");
+        onSaved(updated);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Échec de l'enregistrement.");
+      }
+    },
+  });
+
+  return (
+    <form
+      className="space-y-4 rounded-xl border bg-muted/30 p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <FieldGroup>
+        <form.Field name="name">
+          {(field) => {
+            const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={isInvalid}>
+                <FieldLabel htmlFor={`nom-${project.id}`}>Nom du projet</FieldLabel>
+                <Input
+                  id={`nom-${project.id}`}
+                  name={field.name}
+                  value={field.state.value}
+                  aria-invalid={isInvalid}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+        <form.Field name="address">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor={`adresse-${project.id}`}>Adresse</FieldLabel>
+              <AdresseSearchBox
+                id={`adresse-${project.id}`}
+                value={field.state.value}
+                placeholder="12 rue des Lilas, Nantes"
+                onInputChange={(value) => {
+                  field.handleChange(value);
+                  form.setFieldValue("lat", null);
+                  form.setFieldValue("lng", null);
+                }}
+                onSelect={(suggestion) => {
+                  field.handleChange(suggestion.label);
+                  form.setFieldValue("lat", suggestion.lat);
+                  form.setFieldValue("lng", suggestion.lng);
+                }}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="desired_tree_count">
+          {(field) => {
+            const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={isInvalid}>
+                <FieldLabel htmlFor={`arbres-${project.id}`}>
+                  Nombre d'arbres que vous aimeriez planter cette année
+                </FieldLabel>
+                <Input
+                  id={`arbres-${project.id}`}
+                  name={field.name}
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={field.state.value}
+                  aria-invalid={isInvalid}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+      </FieldGroup>
+      <div className="flex flex-wrap gap-2">
+        <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+          {([canSubmit, isSubmitting]) => (
+            <Button type="submit" disabled={!canSubmit || isSubmitting}>
+              {isSubmitting ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          )}
+        </form.Subscribe>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Annuler
+        </Button>
+      </div>
+    </form>
   );
 }
 

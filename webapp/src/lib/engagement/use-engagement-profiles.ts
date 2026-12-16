@@ -106,7 +106,10 @@ export function useEngagementProfiles() {
 
   const deactivate = useCallback(
     async (profile: EngagementProfileId) => {
-      if (profiles.length <= 1 && profiles.includes(profile)) return; // au moins un profil requis
+      // The API keeps at least one role; say so instead of failing silently behind a success toast.
+      if (profiles.length <= 1 && profiles.includes(profile)) {
+        throw new Error("Vous devez garder au moins un rôle dans l'association.");
+      }
       await remove(profile);
     },
     [profiles, remove],
