@@ -60,8 +60,10 @@ defmodule RepousseWeb.ProjectController do
 
   def update(conn, %{"id" => id, "project" => params}) do
     project = Projects.get_project!(id)
+    user = conn.assigns.current_user
 
-    with {:ok, updated} <- Projects.update_project(project, params) do
+    with :ok <- Bodyguard.permit(Policy, :edit_project, user, %{project: project}),
+         {:ok, updated} <- Projects.update_project(project, params) do
       json(conn, %{data: updated})
     end
   end
@@ -96,9 +98,22 @@ defmodule RepousseWeb.ProjectController do
 
   def archive(conn, %{"id" => id}) do
     project = Projects.get_project!(id)
+    user = conn.assigns.current_user
 
-    with {:ok, archived} <- Projects.archive_project(project) do
+    with :ok <- Bodyguard.permit(Policy, :manage_members, user, %{project: project}),
+         :ok <- ensure_no_trees_received(project, user),
+         {:ok, archived} <- Projects.archive_project(project) do
       json(conn, %{data: archived})
+    end
+  end
+
+  # A member may only remove a project nothing was planted on yet: once trees
+  # are attached it is part of the association's records (admins still can).
+  defp ensure_no_trees_received(project, user) do
+    if Accounts.admin?(user) or Impact.list_plantings(project.id) == [] do
+      :ok
+    else
+      {:error, :project_has_trees}
     end
   end
 

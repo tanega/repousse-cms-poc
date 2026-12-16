@@ -64,6 +64,19 @@ defmodule RepousseWeb.ProjectControllerTest do
       assert %{"data" => %{"preferred_species" => [species]}} = json_response(update_conn, 200)
       assert species["taxon_id"] == taxon_b.id
     end
+
+    test "someone else's project cannot be changed", %{conn: conn, private_map: pm} do
+      project = insert(:project, name: "Haie de Marie")
+      insert(:project_member, project: project, user: insert(:user), role: :admin)
+
+      conn =
+        conn
+        |> authed(insert(:user), pm)
+        |> put(~p"/api/v1/projects/#{project.id}", %{"project" => %{"name" => "Pris"}})
+
+      assert json_response(conn, 401)
+      assert Projects.get_project!(project.id).name == "Haie de Marie"
+    end
   end
 
   describe "GET /projects" do
@@ -94,6 +107,47 @@ defmodule RepousseWeb.ProjectControllerTest do
       assert %{"data" => %{"archived_at" => archived_at}} = json_response(conn, 200)
       refute is_nil(archived_at)
     end
+
+    test "someone else's project cannot be removed", %{conn: conn, private_map: pm} do
+      project = insert(:project)
+      insert(:project_member, project: project, user: insert(:user), role: :admin)
+
+      conn = conn |> authed(insert(:user), pm) |> delete(~p"/api/v1/projects/#{project.id}")
+
+      assert json_response(conn, 401)
+      assert is_nil(Projects.get_project!(project.id).archived_at)
+    end
+
+    test "the owner cannot remove a project that received trees", %{conn: conn, private_map: pm} do
+      user = insert(:user)
+      project = insert(:project)
+      insert(:project_member, project: project, user: user, role: :admin)
+      plant_trees(project)
+
+      conn = conn |> authed(user, pm) |> delete(~p"/api/v1/projects/#{project.id}")
+
+      assert %{"error" => "Ce projet a déjà reçu des arbres" <> _} = json_response(conn, 422)
+      assert is_nil(Projects.get_project!(project.id).archived_at)
+    end
+
+    test "an admin can still remove a project that received trees", %{conn: conn, private_map: pm} do
+      project = insert(:project)
+      plant_trees(project)
+
+      conn = conn |> authed(insert(:admin_user), pm) |> delete(~p"/api/v1/projects/#{project.id}")
+
+      assert %{"data" => %{"archived_at" => archived_at}} = json_response(conn, 200)
+      refute is_nil(archived_at)
+    end
+  end
+
+  defp plant_trees(project) do
+    Repousse.Repo.insert!(%Repousse.Impact.ProjectPlanting{
+      project_id: project.id,
+      taxon_id: insert(:taxon).id,
+      quantity: 3,
+      source: :direct
+    })
   end
 
   describe "GET /projects/:id/members" do

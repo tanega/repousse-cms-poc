@@ -35,6 +35,12 @@ defmodule RepousseWeb.FallbackController do
     |> json(%{error: "Ce profil d'engagement n'est pas actif sur votre compte"})
   end
 
+  def call(conn, {:error, :project_has_trees}) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{error: "Ce projet a déjà reçu des arbres : il ne peut plus être supprimé"})
+  end
+
   def call(conn, {:error, :profile_requires_approval}) do
     conn
     |> put_status(:unprocessable_entity)
