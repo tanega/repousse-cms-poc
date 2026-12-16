@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PUBLICATION_STATUS_LABELS, PUBLICATION_STATUSES } from "@/types/project";
 
 import type { DeleteTarget } from "./delete-alert-dialog";
@@ -129,46 +129,48 @@ export function Projets() {
           </CardAction>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4 px-0">
+        <CardContent className="px-0">
           <Tabs
             value={era}
             onValueChange={(value) => {
               setEra(value as Era);
               table.setPageIndex(0);
             }}
-            className="px-4"
+            className="gap-4"
           >
-            <TabsList>
-              <TabsTrigger value="baobab">Projets Baobab ({(rows?.length ?? 0) - historicalCount})</TabsTrigger>
-              <TabsTrigger value="historique">Historique, avant Baobab ({historicalCount})</TabsTrigger>
+            <TabsList className="mx-4">
+              <TabsTrigger value="baobab">Sur Baobab ({(rows?.length ?? 0) - historicalCount})</TabsTrigger>
+              <TabsTrigger value="historique">Avant Baobab ({historicalCount})</TabsTrigger>
             </TabsList>
+            <TabsContent value={era} className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4">
+                <Select value={statutFilter} onValueChange={onStatutFilter}>
+                  <SelectTrigger size="sm">
+                    <span className="text-muted-foreground">Statut :</span>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start">
+                    <SelectGroup>
+                      <SelectItem value={ALL}>Tous</SelectItem>
+                      {PUBLICATION_STATUSES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {PUBLICATION_STATUS_LABELS[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+
+                {(searchQuery || statutFilter !== ALL) && (
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {filteredCount} résultat{filteredCount > 1 ? "s" : ""}
+                  </span>
+                )}
+              </div>
+
+              <ProjetsTable table={table} />
+            </TabsContent>
           </Tabs>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4">
-            <Select value={statutFilter} onValueChange={onStatutFilter}>
-              <SelectTrigger size="sm">
-                <span className="text-muted-foreground">Statut :</span>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start">
-                <SelectGroup>
-                  <SelectItem value={ALL}>Tous</SelectItem>
-                  {PUBLICATION_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {PUBLICATION_STATUS_LABELS[s]}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            {(searchQuery || statutFilter !== ALL) && (
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {filteredCount} résultat{filteredCount > 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-
-          <ProjetsTable table={table} />
         </CardContent>
       </Card>
 

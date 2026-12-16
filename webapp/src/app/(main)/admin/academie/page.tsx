@@ -78,6 +78,9 @@ export default function AdminAcademyPage() {
               <Label htmlFor={`${page.slug}-body`}>Texte</Label>
               <Textarea
                 id={`${page.slug}-body`}
+                // The textarea sizes to its content, so `rows` alone leaves a
+                // two-line box for a whole guide.
+                className="min-h-64"
                 rows={12}
                 value={page.body}
                 onChange={(event) => change(page.slug, { body: event.target.value })}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useForm } from "@tanstack/react-form";
 import { Pencil, Trash2 } from "lucide-react";
@@ -59,6 +59,18 @@ function summary(hedge: Hedge) {
 /** One planted hedge: read at a glance, corrected or removed in place. */
 export function HedgeRow({ hedge, onChanged }: { hedge: Hedge; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+
+  // The row and the form replace each other: move the keyboard focus along.
+  function startEditing() {
+    setEditing(true);
+    requestAnimationFrame(() => document.getElementById(`haie-${hedge.id}-name`)?.focus());
+  }
+
+  function stopEditing() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
 
   async function remove() {
     try {
@@ -75,9 +87,9 @@ export function HedgeRow({ hedge, onChanged }: { hedge: Hedge; onChanged: () => 
       {editing ? (
         <HedgeEditForm
           hedge={hedge}
-          onCancel={() => setEditing(false)}
+          onCancel={stopEditing}
           onSaved={() => {
-            setEditing(false);
+            stopEditing();
             onChanged();
           }}
         />
@@ -88,7 +100,7 @@ export function HedgeRow({ hedge, onChanged }: { hedge: Hedge; onChanged: () => 
             {summary(hedge) && <span className="text-muted-foreground"> — {summary(hedge)}</span>}
           </p>
           <div className="flex gap-1">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            <Button ref={editButton} variant="ghost" size="sm" onClick={startEditing}>
               <Pencil aria-hidden="true" />
               Modifier
               <span className="sr-only"> {hedge.name}</span>

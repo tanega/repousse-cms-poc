@@ -122,7 +122,7 @@ export function AttachmentsEditor({
         type="file"
         multiple
         accept={ACCEPT}
-        className="sr-only"
+        className="hidden"
         onChange={(event) => upload(event.target.files)}
       />
       <Button type="button" variant="outline" disabled={uploading} onClick={() => input.current?.click()}>
