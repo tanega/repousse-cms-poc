@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PUBLICATION_STATUS_LABELS, PUBLICATION_STATUSES } from "@/types/project";
 
 import type { DeleteTarget } from "./delete-alert-dialog";
@@ -33,9 +34,18 @@ import { ProjetsTable } from "./projets-table";
 
 const ALL = "Tous";
 
+type Era = "baobab" | "historique";
+
 export function Projets() {
   const { data: rows } = useLiveQuery(projectCollection);
-  const data = React.useMemo(() => rows ?? [], [rows]);
+  // The ~250 projects imported from the spreadsheet would drown the ones made
+  // in Baobab: they get their own tab (the client asked for "old" and "new").
+  const [era, setEra] = React.useState<Era>("baobab");
+  const historicalCount = React.useMemo(() => (rows ?? []).filter((p) => p.historical).length, [rows]);
+  const data = React.useMemo(
+    () => (rows ?? []).filter((p) => (era === "historique" ? p.historical : !p.historical)),
+    [rows, era],
+  );
   const [deleteTarget, setDeleteTarget] = React.useState<DeleteTarget | null>(null);
 
   const [sorting, setSorting] = React.useState<SortingState>([{ id: "name", desc: false }]);
@@ -85,7 +95,7 @@ export function Projets() {
     table.setPageIndex(0);
   }
 
-  const totalProjets = rows?.length ?? 0;
+  const totalProjets = data.length;
   const filteredCount = table.getFilteredRowModel().flatRows.length;
 
   return (
@@ -94,7 +104,9 @@ export function Projets() {
         <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 md:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
           <CardTitle className="text-xl leading-none">Projets de plantation</CardTitle>
           <CardDescription className="max-w-sm leading-snug">
-            {totalProjets} projet{totalProjets > 1 ? "s" : ""} · Privé → Public
+            {era === "historique"
+              ? "Importés du tableur de l'association, avant Baobab. Leurs porteurs les retrouvent en se connectant avec la même adresse e-mail."
+              : `${totalProjets} projet${totalProjets > 1 ? "s" : ""} · Privé → Public`}
           </CardDescription>
           <CardAction className="col-start-1 row-start-auto flex w-full flex-wrap justify-start gap-2 md:col-start-2 md:row-span-2 md:row-start-1 md:w-auto md:flex-nowrap md:justify-end md:justify-self-end">
             <InputGroup className="h-7 w-full md:w-64">
@@ -118,6 +130,19 @@ export function Projets() {
         </CardHeader>
 
         <CardContent className="flex flex-col gap-4 px-0">
+          <Tabs
+            value={era}
+            onValueChange={(value) => {
+              setEra(value as Era);
+              table.setPageIndex(0);
+            }}
+            className="px-4"
+          >
+            <TabsList>
+              <TabsTrigger value="baobab">Projets Baobab ({(rows?.length ?? 0) - historicalCount})</TabsTrigger>
+              <TabsTrigger value="historique">Historique, avant Baobab ({historicalCount})</TabsTrigger>
+            </TabsList>
+          </Tabs>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4">
             <Select value={statutFilter} onValueChange={onStatutFilter}>
               <SelectTrigger size="sm">

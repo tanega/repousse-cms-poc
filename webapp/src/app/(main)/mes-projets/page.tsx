@@ -297,8 +297,9 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
     }
   }
 
-  // Once trees are attached the project is part of the association's records.
-  const canRemove = isOwner && plantings !== null && plantings.length === 0;
+  // Once trees are attached the project is part of the association's records,
+  // and a historical project received its trees before Baobab.
+  const canRemove = isOwner && !project.historical && plantings !== null && plantings.length === 0;
 
   return (
     <Card>
@@ -354,7 +355,12 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
         )}
         <div>
           <p className="font-medium text-sm">Arbres reçus</p>
-          {plantings?.length === 0 && (
+          {project.historical && (
+            <p className="text-muted-foreground text-sm">
+              Projet enregistré avant Baobab : les arbres que vous avez déjà reçus ne sont pas détaillés ici.
+            </p>
+          )}
+          {plantings?.length === 0 && !project.historical && (
             <p className="text-muted-foreground text-sm">
               Aucun arbre rattaché pour l'instant.
               {isOwner && " Tant que c'est le cas, vous pouvez supprimer ce projet."}

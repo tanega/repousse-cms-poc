@@ -130,6 +130,17 @@ defmodule RepousseWeb.ProjectControllerTest do
       assert is_nil(Projects.get_project!(project.id).archived_at)
     end
 
+    test "the owner cannot remove a historical project", %{conn: conn, private_map: pm} do
+      user = insert(:user)
+      project = insert(:project, historical: true, owner_id: user.id)
+      insert(:project_member, project: project, user: user, role: :admin)
+
+      conn = conn |> authed(user, pm) |> delete(~p"/api/v1/projects/#{project.id}")
+
+      assert json_response(conn, 422)
+      assert is_nil(Projects.get_project!(project.id).archived_at)
+    end
+
     test "an admin can still remove a project that received trees", %{conn: conn, private_map: pm} do
       project = insert(:project)
       plant_trees(project)

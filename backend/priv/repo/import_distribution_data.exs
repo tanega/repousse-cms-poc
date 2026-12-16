@@ -25,7 +25,7 @@
 import Ecto.Query
 
 alias Repousse.Accounts.User
-alias Repousse.Projects.Project
+alias Repousse.Projects.{Project, ProjectMember}
 alias Repousse.Repo
 alias Repousse.Taxa.{Taxon, TaxonCategory}
 
@@ -152,7 +152,18 @@ run = fn ->
         "address" => p["address"]
       }
 
-      insert!.(Project.changeset(%Project{}, attrs), "project #{p["name"]}")
+      project =
+        %Project{}
+        |> Project.changeset(attrs)
+        |> Ecto.Changeset.put_change(:historical, true)
+        |> insert!.("project #{p["name"]}")
+
+      # Like Projects.create_project: the owner is the project's admin, so
+      # they see and manage it once they sign in and claim the account.
+      insert!.(
+        ProjectMember.changeset(%ProjectMember{}, %{project_id: project.id, user_id: owner_id, role: :admin}),
+        "owner of project #{p["name"]}"
+      )
     end
   end
 

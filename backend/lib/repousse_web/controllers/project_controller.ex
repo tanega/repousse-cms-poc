@@ -109,8 +109,9 @@ defmodule RepousseWeb.ProjectController do
 
   # A member may only remove a project nothing was planted on yet: once trees
   # are attached it is part of the association's records (admins still can).
+  # A historical project received its trees before Baobab, so it counts too.
   defp ensure_no_trees_received(project, user) do
-    if Accounts.admin?(user) or Impact.list_plantings(project.id) == [] do
+    if Accounts.admin?(user) or (not project.historical and Impact.list_plantings(project.id) == []) do
       :ok
     else
       {:error, :project_has_trees}
