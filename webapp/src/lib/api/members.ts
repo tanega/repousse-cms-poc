@@ -40,12 +40,27 @@ export interface MemberSummary {
   inserted_at: string;
 }
 
+/** One gift by a host family: plants left at la Clé des Champs, or given straight to a project. */
+export interface GivenTreeEntry {
+  id: string;
+  kind: "cle_des_champs" | "direct";
+  quantity: number;
+  /** ISO date (YYYY-MM-DD). */
+  date: string;
+  common_name: string | null;
+  /** For a deposit: already handed to an adoptant. Always true for a direct gift. */
+  handed_over: boolean;
+  project_name: string | null;
+}
+
 export interface MemberProfile {
   user: MemberSummary;
   /** False when the viewer only gets the reduced payload (private profile, non-coordinator). */
   visible: boolean;
   profiles: UserProfile[];
   nurseries: Nursery[];
+  /** Only filled for the member themself and coordinators. */
+  given_trees?: GivenTreeEntry[];
 }
 
 /** `id` accepts "me" for the current user. */

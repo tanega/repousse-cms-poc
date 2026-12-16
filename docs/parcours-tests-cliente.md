@@ -81,13 +81,15 @@ Menu Projets de plantation, ou http://www.localhost/mes-projets.
 4. Supprimer n’apparaît que tant que le projet n’a reçu aucun arbre. Ensuite, il reste dans l’historique de l’association.
 5. Sur le projet, montrer « Comment vont vos arbres ? ».
 6. Montrer la liste des raisons si l’arbre est mort : gel, canicule, maladie, arrosage, sol, faune, etc.
+7. Une personne de l’ancien tableur qui se connecte avec la même adresse e-mail retrouve son projet dans Projets de plantation, avec la mention « Projet enregistré avant Baobab ». Elle n’a pas besoin d’en créer un nouveau, et ne peut pas le supprimer.
+8. Côté administration, Projets de plantation a deux onglets : « Projets Baobab » et « Historique, avant Baobab ».
 
 ## 7 bis. L’espace adhérent
 
 Se connecter avec un compte membre (pas administrateur).
 
 1. Accueil : quatre étapes dans l’ordre, Compléter votre profil, Adhérer, Décrire votre projet, Réserver. Le prénom et le nom se remplissent sur place.
-2. Menu de gauche, sans sous-menu : Accueil, Projets de plantation, Distributions, Devenir famille d’accueil, puis « Mon compte » (Mon profil, Paramètres) et « Pour vous aider » (Guide, Tutoriel, Encyclopédie).
+2. Menu de gauche, sans sous-menu : Accueil, Projets de plantation, Distributions, Devenir famille d’accueil, puis « Mon compte » (Mon profil, Paramètres) et « Pour vous aider », une seule page avec le guide, le tutoriel, l’encyclopédie et leurs documents.
 3. Paramètres : une seule page. Les pastilles en haut mènent à chaque rubrique.
 4. Les listes d’espèces sont dans l’ordre alphabétique, y compris le stock de la clé des champs.
 
@@ -105,15 +107,23 @@ Administration, Impact.
 
 1. Enregistrer quelques arbres déjà offerts.
 2. Enregistrer une haie, une longueur et un taux de reprise.
-3. Montrer que les totaux changent.
-4. Dire que les tonnes de CO₂ ne sont pas encore calculées : il manque le chiffre au mètre de haie et le fichier de Gaëtan.
+3. Sur la haie, Modifier : passer la reprise à 30 %. Supprimer sert pour un doublon, avec une confirmation.
+4. Montrer que les totaux et la reprise moyenne changent.
+5. Import du tableur : la colonne « Typologie de bénéficiaire » reprend les catégories des projets (Particulier, Agriculteur, École, Copropriété…). La répartition s’affiche sous l’import.
+6. Dire que les tonnes de CO₂ ne sont pas encore calculées : il manque le chiffre au mètre de haie et le fichier de Gaëtan.
+
+## 10. Pour vous aider et historique d’une famille d’accueil
+
+1. Administration, Pages d’aide : sous chaque texte, « Ajouter un document » (PDF, Word, image… 15 Mo maximum).
+2. Côté membre, menu « Pour vous aider » : le texte, les liens cliquables et les documents, qui s’ouvrent dans un nouvel onglet.
+3. Ouvrir le profil d’une famille d’accueil (Administration, Familles d’accueil, puis son nom), onglet Nurseries : « Arbres donnés » liste les dépôts à la clé des champs et les dons directs à un projet. La famille voit la même liste sur son profil ; les autres membres ne la voient pas.
 
 ## Ce qu’il ne faut pas chercher pendant la démo
 
 - Le dessin du baobab manquant : il est maintenant sur le panneau de connexion.
 - Un autre lien que la page HelloAsso de l’association pour « prix libre ».
 - L’adhésion qui se met à jour toute seule.
-- Des PDF, photos ou vidéos dans le back-office.
+- Des photos ou vidéos dans le back-office (les documents PDF sont possibles dans Pour vous aider).
 - Les arbres déjà plantés importés depuis l’ancien fichier.
 - La création de compte sur le site public.
 

@@ -1,19 +1,17 @@
 import {
-  BookOpen,
   Boxes,
   Calendar,
   ChartBar,
   CheckSquare,
   ClipboardCheck,
   FilePenLine,
-  GraduationCap,
   HeartHandshake,
   Home,
   HousePlus,
   Kanban,
   LayoutDashboard,
   Leaf,
-  Library,
+  LifeBuoy,
   ListTodo,
   Lock,
   type LucideIcon,
@@ -281,7 +279,7 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "admin-academie",
-        title: "Académie",
+        title: "Pages d'aide",
         url: "/admin/academie",
         icon: FilePenLine,
         minRole: "admin",
@@ -311,26 +309,14 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 4,
-    // The client's wording: one place for every help page.
-    label: "Pour vous aider",
+    // The client's wording: one place for every help page (guide, tutoriel,
+    // encyclopédie and their documents), so one entry, not three.
     items: [
       {
-        id: "academie-guide",
-        title: "Guide",
-        url: "/academie/guide",
-        icon: BookOpen,
-      },
-      {
-        id: "academie-tutoriel",
-        title: "Tutoriel",
-        url: "/academie/tutoriel",
-        icon: GraduationCap,
-      },
-      {
-        id: "academie-encyclopedie",
-        title: "Encyclopédie",
-        url: "/academie/encyclopedie",
-        icon: Library,
+        id: "pour-vous-aider",
+        title: "Pour vous aider",
+        url: "/academie",
+        icon: LifeBuoy,
       },
     ],
   },

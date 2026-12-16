@@ -17,7 +17,7 @@ defmodule RepousseWeb.AcademyController do
   def show(conn, %{"slug" => slug}) do
     case Academy.get_page(slug) do
       nil -> conn |> put_status(:not_found) |> json(%{error: "Page introuvable"})
-      page -> json(conn, %{data: page})
+      page -> json(conn, %{data: Academy.present_page(page)})
     end
   end
 end

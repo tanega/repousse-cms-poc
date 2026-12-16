@@ -25,6 +25,7 @@ defmodule Repousse.Projects.Project do
              :mulch,
              :place_kind,
              :desired_tree_count,
+             :historical,
              :preferred_species,
              :inserted_at,
              :updated_at
@@ -49,6 +50,9 @@ defmodule Repousse.Projects.Project do
     field :mulch, :string
     field :place_kind, :string
     field :desired_tree_count, :integer
+    # Imported from the association's spreadsheet, before Baobab. Set by the
+    # import only (never cast from a request).
+    field :historical, :boolean, default: false
 
     belongs_to :owner, Repousse.Accounts.User
     has_many :members, Repousse.Projects.ProjectMember

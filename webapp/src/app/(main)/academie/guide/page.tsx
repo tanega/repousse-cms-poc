@@ -1,5 +1,6 @@
-import { AcademyPageView } from "../_components/academy-page";
+import { redirect } from "next/navigation";
 
-export default function GuidePage() {
-  return <AcademyPageView slug="guide" fallbackTitle="Guide" />;
+// The three help pages became one: old links and bookmarks still land on theirs.
+export default function Page() {
+  redirect("/academie#guide");
 }

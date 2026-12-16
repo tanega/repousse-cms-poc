@@ -50,6 +50,7 @@ defmodule Repousse.Impact.SheetImport do
     year = cell(row, index, "annee") |> campaign_year()
     species = present(cell(row, index, "especes"))
     typology = present(cell(row, index, "typologie"))
+    beneficiary = present(cell(row, index, "beneficiaire"))
 
     if quantity < 1 do
       []
@@ -62,7 +63,9 @@ defmodule Repousse.Impact.SheetImport do
           campaign: present(cell(row, index, "annee")),
           campaign_year: year,
           tracked: tracked?(year),
-          beneficiary_kind: present(cell(row, index, "beneficiaire")),
+          beneficiary_kind: beneficiary,
+          # The dedicated column wins; older sheets only have "Bénéficiaire".
+          beneficiary_type: beneficiary_type(present(cell(row, index, "typologie de beneficiaire")) || beneficiary),
           city: present(cell(row, index, "ville de plantation")),
           postal_code: present(cell(row, index, "cp lieu de plantation")),
           person_name: present(cell(row, index, "nom/ prenom"))
@@ -99,10 +102,46 @@ defmodule Repousse.Impact.SheetImport do
 
   defp normalize_header(name) do
     name
+    |> fold()
+    |> beneficiary_type_header()
+  end
+
+  defp fold(text) do
+    text
+    |> to_string()
     |> String.trim()
     |> String.downcase()
     |> String.normalize(:nfd)
     |> String.replace(~r/[\x{0300}-\x{036f}]/u, "")
+  end
+
+  # "Typologie de bénéficiaire", "Type de bénéficiaires", "Catégorie bénéficiaire"…
+  # all name the same column. A bare "Typologie" stays the plant typology.
+  defp beneficiary_type_header(header) do
+    if Regex.match?(~r/^(typologie|type|categorie)s?\s+(de\s+|du\s+|des\s+)?benef/, header),
+      do: "typologie de beneficiaire",
+      else: header
+  end
+
+  # Maps the sheet's wording onto the planting projects' categories. Order
+  # matters: "un jardin de copropriété" is a copropriété, not a garden.
+  @beneficiary_keywords [
+    {"condominium", ~w(copro)},
+    {"school", ~w(ecole scolaire college lycee creche)},
+    {"farmer", ~w(agricult ferme exploitation gaec maraich paysan)},
+    {"public_space", ~w(public commune mairie collectivite entreprise)},
+    {"collective", ~w(tiers collectif association partag comestible)},
+    {"individual", ~w(particulier individuel prive)}
+  ]
+
+  def beneficiary_type(nil), do: nil
+
+  def beneficiary_type(label) do
+    folded = fold(label)
+
+    Enum.find_value(@beneficiary_keywords, "other", fn {type, words} ->
+      if Enum.any?(words, &String.contains?(folded, &1)), do: type
+    end)
   end
 
   def parse(binary) do

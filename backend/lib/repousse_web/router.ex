@@ -86,10 +86,14 @@ defmodule RepousseWeb.Router do
       get "/impact", ImpactController, :show
       post "/impact/gifts", ImpactController, :create_gift
       post "/impact/hedges", ImpactController, :create_hedge
+      put "/impact/hedges/:id", ImpactController, :update_hedge
+      delete "/impact/hedges/:id", ImpactController, :delete_hedge
       post "/impact/sheet", ImpactController, :import_sheet
       post "/helloasso/sync", HelloassoController, :sync
       get "/academy", AcademyController, :index
       put "/academy/:slug", AcademyController, :update
+      post "/academy/:slug/attachments", AcademyController, :create_attachment
+      delete "/academy/attachments/:id", AcademyController, :delete_attachment
       resources "/distributions", DistributionController, except: [:new, :edit]
       patch "/distributions/:id/cover_image", DistributionController, :update_cover_image
       post "/distributions/:id/publish", DistributionController, :publish

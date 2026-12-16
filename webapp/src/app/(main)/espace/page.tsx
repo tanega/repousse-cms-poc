@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
 
@@ -201,7 +201,7 @@ export default function EspacePage() {
               }
             >
               <p className="text-muted-foreground">
-                Où allez-vous planter vos arbres ? En décrivant votre projet, vous devenez adoptant.
+                Où allez-vous planter vos arbres ? En décrivant votre projet, vous devenez adoptant·e.
               </p>
               <Button asChild size="lg" className="mt-3">
                 <Link href="/mes-projets">
@@ -280,10 +280,10 @@ export default function EspacePage() {
           />
         )}
         <RoleLink
-          href="/academie/guide"
+          href="/academie"
           icon={<BookOpen aria-hidden="true" />}
           title="Pour vous aider"
-          text="Le guide pas à pas."
+          text="Le guide, le tutoriel et l'encyclopédie."
         />
       </nav>
     </div>
@@ -303,6 +303,14 @@ function Step({
   doneText: string;
   children: React.ReactNode;
 }) {
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  const wasDone = useRef(done);
+  useEffect(() => {
+    // The form that had the keyboard focus just went away: keep it on this step.
+    if (done && !wasDone.current && document.activeElement === document.body) doneRef.current?.focus();
+    wasDone.current = done;
+  }, [done]);
+
   return (
     <li className={cn("flex gap-4 rounded-xl border p-4 sm:p-5", done ? "bg-muted/40" : "bg-card")}>
       <span
@@ -319,7 +327,13 @@ function Step({
           {title}
           <span className="sr-only">{done ? " : fait" : " : à faire"}</span>
         </h3>
-        {done ? <p className="text-muted-foreground">{doneText}</p> : children}
+        {done ? (
+          <p ref={doneRef} tabIndex={-1} className="text-muted-foreground outline-none">
+            {doneText}
+          </p>
+        ) : (
+          children
+        )}
       </div>
     </li>
   );

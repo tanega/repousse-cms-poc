@@ -39,6 +39,38 @@ defmodule RepousseWeb.Admin.ImpactController do
     end
   end
 
+  operation :update_hedge,
+    summary: "Correct a hedge (survival rate after a hard summer, length, name…)",
+    parameters: [id: [in: :path, type: :string, description: "Hedge ID"]],
+    request_body: {"Hedge", "application/json", %OpenApiSpex.Schema{type: :object}},
+    responses: [ok: API.object("Hedge")]
+
+  def update_hedge(conn, %{"id" => id, "hedge" => attrs}) do
+    with {:ok, hedge} <- fetch_hedge(id),
+         {:ok, hedge} <- Impact.update_hedge(hedge, attrs) do
+      json(conn, %{data: Impact.present_hedge(hedge)})
+    end
+  end
+
+  operation :delete_hedge,
+    summary: "Remove a hedge recorded twice or by mistake",
+    parameters: [id: [in: :path, type: :string, description: "Hedge ID"]],
+    responses: [no_content: "Deleted"]
+
+  def delete_hedge(conn, %{"id" => id}) do
+    with {:ok, hedge} <- fetch_hedge(id),
+         {:ok, _} <- Impact.delete_hedge(hedge) do
+      send_resp(conn, :no_content, "")
+    end
+  end
+
+  defp fetch_hedge(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> if hedge = Impact.get_hedge(uuid), do: {:ok, hedge}, else: {:error, :not_found}
+      :error -> {:error, :not_found}
+    end
+  end
+
   operation :import_sheet,
     summary: "Replace the historical gift list with a CSV export of the association spreadsheet",
     responses: [ok: API.object("Import result")]

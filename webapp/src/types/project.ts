@@ -27,6 +27,8 @@ export interface Project {
   mulch?: string | null;
   place_kind?: string | null;
   desired_tree_count?: number | null;
+  /** Imported from the association's spreadsheet, before Baobab. */
+  historical?: boolean;
   preferred_species: ProjectPreferredSpecies[];
   inserted_at: string;
   updated_at: string;

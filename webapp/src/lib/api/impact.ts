@@ -47,6 +47,8 @@ export interface ImpactSummary {
   co2_lifetime_tonnes: number;
   communes_unplaced: number;
   cities: ImpactCity[];
+  /** Spreadsheet trees per beneficiary category (planting project categories, or "other"). */
+  by_beneficiary_type?: { type: string; quantity: number }[];
   note: string;
 }
 
@@ -120,6 +122,30 @@ export async function createGift(attrs: { taxon_id: string; quantity: number; no
   });
   const { data } = await res.json();
   return data;
+}
+
+export type HedgeAttrs = {
+  name?: string;
+  length_m?: number | null;
+  reinforced_length_m?: number | null;
+  tree_count?: number | null;
+  commune?: string | null;
+  survival_rate?: number | null;
+  planted_on?: string | null;
+  notes?: string | null;
+};
+
+export async function updateHedge(id: string, attrs: HedgeAttrs): Promise<Hedge> {
+  const res = await authedFetch(`/api/v1/admin/impact/hedges/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ hedge: attrs }),
+  });
+  const { data } = await res.json();
+  return data;
+}
+
+export async function deleteHedge(id: string): Promise<void> {
+  await authedFetch(`/api/v1/admin/impact/hedges/${id}`, { method: "DELETE" });
 }
 
 export async function createHedge(attrs: {

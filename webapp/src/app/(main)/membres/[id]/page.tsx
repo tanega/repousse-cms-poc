@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchMemberProfile, type MemberProfile } from "@/lib/api/members";
 import { fetchPublicTaxa } from "@/lib/api/taxa";
+import { hasMinRole } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import {
   ENGAGEMENT_PROFILE_LABELS,
@@ -24,6 +25,8 @@ import {
 import { cn, getInitials } from "@/lib/utils";
 import type { Taxon } from "@/types/taxon";
 import type { HostingEquipment, UserProfile } from "@/types/user";
+
+import { GivenTreesHistory } from "./_components/given-trees-history";
 
 const profileBadgeMeta: Record<
   EngagementProfileId,
@@ -97,6 +100,8 @@ export default function MemberProfilePage() {
   const engagements = profiles.map((p) => toEngagementProfileId(p.profile_type)).filter(Boolean);
   const hostFamily = profiles.find((p) => p.profile_type === "host_family");
   const canEdit = isOwnProfile || member.id === user?.id;
+  // The server only sends the gift history to the member and the team.
+  const seesGiftHistory = canEdit || (user ? hasMinRole(user.role, "admin") : false);
   const holdsProfile = (type: "adoptant" | "host_family") =>
     profiles.some((p) => p.profile_type === type && p.status !== "rejected");
 
@@ -169,7 +174,7 @@ export default function MemberProfilePage() {
                 )}
                 {!holdsProfile("adoptant") && (
                   <Button asChild size="lg" variant="outline">
-                    <Link href="/mes-projets">Devenir adoptant</Link>
+                    <Link href="/mes-projets">Devenir adoptant·e</Link>
                   </Button>
                 )}
                 {user?.adhesion_active ? (
@@ -214,7 +219,7 @@ export default function MemberProfilePage() {
           {hostFamily && <TabsTrigger value="nurseries">Nurseries</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="profil" className="mt-4">
+        <TabsContent value="profil" className="mt-4 space-y-3">
           {hostFamily ? (
             <HostFamilyCard profile={hostFamily} taxa={taxa} visible={visible} />
           ) : (
@@ -232,6 +237,9 @@ export default function MemberProfilePage() {
                 )}
               </CardContent>
             </Card>
+          )}
+          {!hostFamily && seesGiftHistory && (profile.given_trees?.length ?? 0) > 0 && (
+            <GivenTreesHistory entries={profile.given_trees ?? []} isOwnProfile={canEdit} />
           )}
         </TabsContent>
 
@@ -312,6 +320,7 @@ export default function MemberProfilePage() {
                 })}
               </div>
             )}
+            {seesGiftHistory && <GivenTreesHistory entries={profile.given_trees ?? []} isOwnProfile={canEdit} />}
           </TabsContent>
         )}
       </Tabs>
@@ -320,9 +329,11 @@ export default function MemberProfilePage() {
 }
 
 function HostFamilyCard({ profile, taxa, visible }: { profile: UserProfile; taxa: Taxon[]; visible: boolean }) {
-  const species = profile.hosted_species.map(
-    (s) => taxa.find((t) => t.id === s.taxon_id)?.common_name ?? "Espèce inconnue",
-  );
+  // Keyed by taxon: two species missing from the list share the same label.
+  const species = profile.hosted_species.map((s) => ({
+    id: s.taxon_id,
+    name: taxa.find((t) => t.id === s.taxon_id)?.common_name ?? "Espèce inconnue",
+  }));
 
   return (
     <Card className="max-w-2xl">
@@ -373,8 +384,8 @@ function HostFamilyCard({ profile, taxa, visible }: { profile: UserProfile; taxa
               Espèces pouvant être accueillies
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {species.map((name) => (
-                <Badge key={name} variant="secondary">
+              {species.map(({ id, name }) => (
+                <Badge key={id} variant="secondary">
                   {name}
                 </Badge>
               ))}

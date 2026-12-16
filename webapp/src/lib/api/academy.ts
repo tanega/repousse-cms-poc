@@ -25,11 +25,27 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   return res;
 }
 
+export type AcademySlug = "guide" | "tutoriel" | "encyclopedie";
+
+/** The three help pages, in the order members read them. */
+export const ACADEMY_SLUGS: AcademySlug[] = ["guide", "tutoriel", "encyclopedie"];
+
+export interface AcademyAttachment {
+  id: string;
+  page_slug: AcademySlug;
+  name: string;
+  url: string;
+  content_type: string | null;
+  size: number | null;
+  inserted_at: string;
+}
+
 export interface AcademyPage {
-  slug: string;
+  slug: AcademySlug;
   title: string;
   body: string;
   updated_at: string;
+  attachments: AcademyAttachment[];
 }
 
 export async function fetchAcademyPage(slug: string): Promise<AcademyPage> {
@@ -42,6 +58,38 @@ export async function fetchAcademyPages(): Promise<AcademyPage[]> {
   const res = await authedFetch("/api/v1/admin/academy");
   const payload = await res.json();
   return payload.data;
+}
+
+export async function uploadAcademyAttachment(slug: AcademySlug, file: File): Promise<AcademyAttachment> {
+  const token = getHankoToken();
+  const formData = new FormData();
+  formData.append("file", file);
+  // No JSON content type here: the browser sets the multipart boundary.
+  const res = await fetch(`${API_URL}/api/v1/admin/academy/${slug}/attachments`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: formData,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(
+      body?.error ??
+        (res.status === 413 ? "Fichier trop volumineux (15 Mo maximum)" : `Échec de l'envoi (${res.status})`),
+    );
+  }
+  const payload = await res.json();
+  return payload.data;
+}
+
+export async function deleteAcademyAttachment(id: string): Promise<void> {
+  await authedFetch(`/api/v1/admin/academy/attachments/${id}`, { method: "DELETE" });
+}
+
+/** "1,2 Mo", "350 Ko": sizes as people read them. */
+export function formatFileSize(bytes: number | null): string | null {
+  if (bytes == null) return null;
+  if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} Ko`;
+  return `${(bytes / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 }
 
 export async function updateAcademyPage(slug: string, attrs: { title: string; body: string }): Promise<AcademyPage> {
