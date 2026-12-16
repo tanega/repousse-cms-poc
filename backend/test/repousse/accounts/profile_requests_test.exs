@@ -70,7 +70,7 @@ defmodule Repousse.Accounts.ProfileRequestsTest do
       assert [] = Notifications.list_for_user(admin)
     end
 
-    test "adoptant is active immediately and the inbox is told, without an admin task" do
+    test "adoptant is active immediately, with no admin task and no e-mail to the inbox" do
       user = insert(:user)
       admin = insert(:admin_user)
 
@@ -78,7 +78,7 @@ defmodule Repousse.Accounts.ProfileRequestsTest do
       assert profile.status == :active
       assert Accounts.get_active_profile(user.id, :adoptant)
       assert [] = Notifications.list_for_user(admin)
-      assert Enum.any?(flush_emails(), &email_to?(&1, "desnouvelles.repousse@gmail.com"))
+      refute Enum.any?(flush_emails(), &email_to?(&1, "desnouvelles.repousse@gmail.com"))
     end
 
     test "cannot request twice while pending, or once active" do

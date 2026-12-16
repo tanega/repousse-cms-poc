@@ -318,14 +318,9 @@ defmodule Repousse.Accounts do
       |> Ecto.Changeset.put_change(:status, :active)
       |> Ecto.Changeset.put_change(:rejection_reason, nil)
 
+    # No notice to the association here: an open profile needs no action from
+    # the team, and every new adoptant used to flood its inbox.
     with {:ok, profile} <- Repo.insert_or_update(changeset) do
-      if type == :adoptant do
-        Notifications.notify_ops(
-          "Nouveau parcours adoptant",
-          "#{display_name(user)} (#{user.email}) a rejoint le parcours adoptant, sans validation."
-        )
-      end
-
       {:ok, Repo.preload(profile, :hosted_species)}
     end
   end
