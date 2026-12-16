@@ -4,6 +4,7 @@ defmodule RepousseWeb.MemberController do
   action_fallback RepousseWeb.FallbackController
 
   alias Repousse.Accounts
+  alias Repousse.CleDesChamps
   alias Repousse.Nurseries
   alias RepousseWeb.OpenApiHelpers, as: API
 
@@ -26,16 +27,19 @@ defmodule RepousseWeb.MemberController do
 
     with {:ok, owner} <- fetch(id, viewer) do
       visible? = Nurseries.visible_to?(owner, viewer)
+      own_or_coordinator? = owner.id == viewer.id or Accounts.admin?(viewer)
       profiles = Accounts.list_active_profiles(owner)
       # The hosting phone is for coordinators, even on a public profile.
-      profiles = if owner.id == viewer.id or Accounts.admin?(viewer), do: profiles, else: Enum.map(profiles, &strip_phone/1)
+      profiles = if own_or_coordinator?, do: profiles, else: Enum.map(profiles, &strip_phone/1)
 
       json(conn, %{
         data: %{
           user: public_user(owner),
           visible: visible?,
           profiles: if(visible?, do: profiles, else: Enum.map(profiles, &strip_hosting/1)),
-          nurseries: if(visible?, do: Nurseries.list_user_nurseries(owner.id), else: [])
+          nurseries: if(visible?, do: Nurseries.list_user_nurseries(owner.id), else: []),
+          # Trees this member gave as a host family: for them and the team only.
+          given_trees: if(own_or_coordinator?, do: CleDesChamps.given_history(owner.id), else: [])
         }
       })
     end

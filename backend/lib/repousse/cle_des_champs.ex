@@ -92,7 +92,9 @@ defmodule Repousse.CleDesChamps do
             quantity: quantity,
             source: :direct,
             planted_on: Date.utc_today(),
-            recorded_by_id: user.id
+            # The host family who gave the trees, even when a coordinator
+            # records it for them: their history on the profile counts it.
+            recorded_by_id: nursery.user_id
           })
         end)
         |> Multi.run(:plant, fn _repo, _ -> adjust_plant(plant, quantity) end)
@@ -114,6 +116,45 @@ defmodule Repousse.CleDesChamps do
     from(d in Deposit, where: d.user_id == ^user_id, order_by: [desc: d.deposited_at])
     |> Repo.all()
     |> Repo.preload(:taxon)
+  end
+
+  @doc """
+  Every tree a host family passed on, newest first: plants left at la clé
+  des champs, and gifts made straight to a planting project.
+  """
+  def given_history(user_id) do
+    deposits =
+      user_id
+      |> list_for_user()
+      |> Enum.map(fn deposit ->
+        %{
+          id: deposit.id,
+          kind: :cle_des_champs,
+          quantity: deposit.quantity,
+          date: DateTime.to_date(deposit.deposited_at),
+          common_name: name_of(deposit.taxon),
+          handed_over: not is_nil(deposit.allocated_at),
+          project_name: nil
+        }
+      end)
+
+    gifts =
+      from(p in Repousse.Impact.ProjectPlanting, where: p.source == :direct and p.recorded_by_id == ^user_id)
+      |> Repo.all()
+      |> Repo.preload([:taxon, :project])
+      |> Enum.map(fn planting ->
+        %{
+          id: planting.id,
+          kind: :direct,
+          quantity: planting.quantity,
+          date: planting.planted_on || DateTime.to_date(planting.inserted_at),
+          common_name: name_of(planting.taxon),
+          handed_over: true,
+          project_name: planting.project && planting.project.name
+        }
+      end)
+
+    Enum.sort_by(deposits ++ gifts, & &1.date, {:desc, Date})
   end
 
   def add_plant(%Nursery{} = nursery, attrs) do
