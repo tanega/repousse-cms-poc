@@ -42,7 +42,9 @@ defmodule RepousseWeb.Endpoint do
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    # Help-page documents (PDF guides) go up to 15 MB; Storage enforces the
+    # real limit per kind of file.
+    parsers: [:urlencoded, {:multipart, length: 16_000_000}, :json],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 

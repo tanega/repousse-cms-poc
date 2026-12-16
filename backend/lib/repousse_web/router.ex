@@ -92,6 +92,8 @@ defmodule RepousseWeb.Router do
       post "/helloasso/sync", HelloassoController, :sync
       get "/academy", AcademyController, :index
       put "/academy/:slug", AcademyController, :update
+      post "/academy/:slug/attachments", AcademyController, :create_attachment
+      delete "/academy/attachments/:id", AcademyController, :delete_attachment
       resources "/distributions", DistributionController, except: [:new, :edit]
       patch "/distributions/:id/cover_image", DistributionController, :update_cover_image
       post "/distributions/:id/publish", DistributionController, :publish

@@ -280,10 +280,10 @@ export default function EspacePage() {
           />
         )}
         <RoleLink
-          href="/academie/guide"
+          href="/academie"
           icon={<BookOpen aria-hidden="true" />}
           title="Pour vous aider"
-          text="Le guide pas à pas."
+          text="Le guide, le tutoriel et l'encyclopédie."
         />
       </nav>
     </div>
