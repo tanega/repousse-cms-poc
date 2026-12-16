@@ -21,6 +21,8 @@ import { fetchPublicTaxa } from "@/lib/api/taxa";
 import type { DistributionEvent } from "@/types/distribution";
 import type { Taxon } from "@/types/taxon";
 
+const frenchOrder = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+
 export default function CleDesChampsPage() {
   const [deposits, setDeposits] = useState<CleDesChampsDeposit[]>([]);
   const [archive, setArchive] = useState<CleDesChampsDeposit[]>([]);
@@ -50,6 +52,13 @@ export default function CleDesChampsPage() {
     acc[key] = current;
     return acc;
   }, {});
+  // Alphabetical, as the team reads it next to the paper stock sheet.
+  const stockRows = Object.entries(totals).sort(([, a], [, b]) => frenchOrder.compare(a.name, b.name));
+  const sortedDeposits = [...deposits].sort(
+    (a, b) =>
+      frenchOrder.compare(a.common_name ?? "", b.common_name ?? "") ||
+      frenchOrder.compare(a.owner_name || a.owner_email || "", b.owner_name || b.owner_email || ""),
+  );
 
   async function pour() {
     if (!eventId) {
@@ -81,14 +90,18 @@ export default function CleDesChampsPage() {
         <CardHeader>
           <CardTitle className="text-base">Stock disponible</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {Object.keys(totals).length === 0 && <p className="text-muted-foreground">Aucun arbre déposé pour l'instant.</p>}
-          {Object.entries(totals).map(([id, row]) => (
-            <p key={id} className="flex justify-between">
-              <span>{row.name}</span>
-              <span className="font-medium tabular-nums">{row.quantity}</span>
-            </p>
-          ))}
+        <CardContent className="text-sm">
+          {stockRows.length === 0 && <p className="text-muted-foreground">Aucun arbre déposé pour l'instant.</p>}
+          {stockRows.length > 0 && (
+            <ul className="max-w-md divide-y border-y">
+              {stockRows.map(([id, row]) => (
+                <li key={id} className="flex justify-between gap-4 py-2">
+                  <span>{row.name}</span>
+                  <span className="font-medium tabular-nums">{row.quantity}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 
@@ -96,12 +109,14 @@ export default function CleDesChampsPage() {
         <CardHeader>
           <CardTitle className="text-base">Détail des dépôts</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {deposits.map((deposit) => (
-            <p key={deposit.id}>
-              {deposit.quantity} {deposit.common_name ?? "arbre"} — {deposit.owner_name || deposit.owner_email || "famille d'accueil"}
-            </p>
-          ))}
+        <CardContent className="text-sm">
+          <ul className="max-w-2xl divide-y">
+            {sortedDeposits.map((deposit) => (
+              <li key={deposit.id} className="py-2">
+                {deposit.quantity} {deposit.common_name ?? "arbre"} — {deposit.owner_name || deposit.owner_email || "famille d'accueil"}
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
 
@@ -176,10 +191,10 @@ export default function CleDesChampsPage() {
         </CardContent>
       </Card>
 
-      <div className="space-y-2">
-        {deposits.map((deposit) => (
-          <div key={deposit.id} className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="min-w-40">{deposit.common_name}</span>
+      <div className="max-w-md divide-y">
+        {sortedDeposits.map((deposit) => (
+          <div key={deposit.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <span className="min-w-40 flex-1">{deposit.common_name}</span>
             <Input
               type="number"
               min={1}

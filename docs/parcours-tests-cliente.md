@@ -43,8 +43,8 @@ Si le compte a déjà les parcours adoptant et famille d’accueil, les boutons 
 
 Pour ne pas modifier le compte de démo, ouvrir les réglages et le formulaire sans forcément l’envoyer, ou l’envoyer puis le refuser ensuite.
 
-1. Profil, Modifier le profil, ou le bouton Devenir famille d’accueil.
-2. Profils d’engagement, carte Famille d’accueil, Rejoindre.
+1. Aller sur http://www.localhost/famille-accueil. Avec un compte membre, c’est l’entrée Devenir famille d’accueil du menu de gauche, des raccourcis de l’accueil ou du profil.
+2. La page explique le rôle en trois points, puis montre le formulaire « Faire ma demande ». Une demande en cours ou acceptée s’affiche sur la même page.
 3. Parcourir les cases : département 44, arrosage, ombre, pleine terre, mise à jour de la liste, soin des arbres, jauge, racines nues, carte, conservation des informations, lien vers repousse.org.
 4. Montrer aussi l’adresse, le téléphone et le nombre de plants.
 5. Si la demande est envoyée : Administration, Demandes de parcours. Ouvrir le détail et montrer les conditions cochées.
@@ -76,9 +76,20 @@ Puis Administration, Familles d’accueil, Modifier la liste sur une nurserie. D
 Menu Projets de plantation, ou http://www.localhost/mes-projets.
 
 1. Créer un projet : nom, adresse, niveau, paillage, type de lieu.
-2. Dire que ça crée aussi la demande de parcours adoptant si elle n’existe pas encore.
-3. Sur le projet, montrer « Comment vont vos arbres ? ».
-4. Montrer la liste des raisons si l’arbre est mort : gel, canicule, maladie, arrosage, sol, faune, etc.
+2. Dire que ça crée aussi la demande de parcours adoptant si elle n’existe pas encore. Aucun e-mail n’est plus envoyé à l’association pour ça.
+3. Sur le projet, montrer Modifier (nom, adresse, nombre d’arbres souhaités).
+4. Supprimer n’apparaît que tant que le projet n’a reçu aucun arbre. Ensuite, il reste dans l’historique de l’association.
+5. Sur le projet, montrer « Comment vont vos arbres ? ».
+6. Montrer la liste des raisons si l’arbre est mort : gel, canicule, maladie, arrosage, sol, faune, etc.
+
+## 7 bis. L’espace adhérent
+
+Se connecter avec un compte membre (pas administrateur).
+
+1. Accueil : quatre étapes dans l’ordre, Compléter votre profil, Adhérer, Décrire votre projet, Réserver. Le prénom et le nom se remplissent sur place.
+2. Menu de gauche, sans sous-menu : Accueil, Projets de plantation, Distributions, Devenir famille d’accueil, puis « Mon compte » (Mon profil, Paramètres) et « Pour vous aider » (Guide, Tutoriel, Encyclopédie).
+3. Paramètres : une seule page. Les pastilles en haut mènent à chaque rubrique.
+4. Les listes d’espèces sont dans l’ordre alphabétique, y compris le stock de la clé des champs.
 
 ## 8. Distributions et jour J
 

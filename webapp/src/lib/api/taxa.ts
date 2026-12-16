@@ -29,17 +29,25 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   return res;
 }
 
+// The API returns species in database order; every list and dropdown wants them
+// alphabetical, French-style (accents and case ignored: "Érable" sits with the E).
+const frenchOrder = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+
+export function sortTaxaByName(taxa: Taxon[]): Taxon[] {
+  return [...taxa].sort((a, b) => frenchOrder.compare(a.common_name ?? "", b.common_name ?? ""));
+}
+
 export async function fetchTaxa(): Promise<Taxon[]> {
   const res = await authedFetch("/api/v1/admin/taxa");
   const { data } = await res.json();
-  return data;
+  return sortTaxaByName(data);
 }
 
 /** Public, non-admin taxa listing — for member-facing pages (e.g. distribution reservations) that just need names. */
 export async function fetchPublicTaxa(): Promise<Taxon[]> {
   const res = await authedFetch("/api/v1/taxa");
   const { data } = await res.json();
-  return data;
+  return sortTaxaByName(data);
 }
 
 export async function fetchTaxonCategories(): Promise<TaxonCategory[]> {

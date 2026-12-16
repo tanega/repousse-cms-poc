@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useLiveQuery } from "@tanstack/react-db";
 import { MapPin, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
@@ -29,6 +29,7 @@ import {
   updateNursery,
   type CleDesChampsDeposit,
 } from "@/lib/api/nurseries";
+import { sortTaxaByName } from "@/lib/api/taxa";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import type { Nursery, NurseryAttrs } from "@/types/nursery";
 
@@ -39,7 +40,9 @@ import { NurseryPlants } from "./nursery-plants";
 export function MesNurseriesView() {
   const { user } = useCurrentUser();
   const { data: nurseries = [] } = useLiveQuery((q) => q.from({ nursery: nurseryCollection }));
-  const { data: taxa = [] } = useLiveQuery((q) => q.from({ taxon: taxonOptionsCollection }));
+  const { data: liveTaxa = [] } = useLiveQuery((q) => q.from({ taxon: taxonOptionsCollection }));
+  // A live query hands rows back in key order: re-sort for the species pickers.
+  const taxa = useMemo(() => sortTaxaByName(liveTaxa), [liveTaxa]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Nursery | null>(null);

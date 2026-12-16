@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
+import { useForm } from "@tanstack/react-form";
 import {
   ArrowRight,
   BookOpen,
@@ -11,24 +12,37 @@ import {
   Check,
   ClipboardCheck,
   ExternalLink,
+  HousePlus,
   MapPin,
   Settings,
   Sprout,
   UserRound,
 } from "lucide-react";
+import { toast } from "sonner";
+import * as z from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { updateCurrentUser } from "@/lib/api/me";
 import { fetchPublicEvents, fetchPublicSlots } from "@/lib/api/distributions";
 import { fetchProjects } from "@/lib/api/projects";
 import { fetchMyReservation } from "@/lib/api/reservations";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { cn } from "@/lib/utils";
+import { useCurrentUserStore } from "@/stores/current-user/current-user-store";
 import { type DistributionEvent, type DistributionSlot, formatSlotTime } from "@/types/distribution";
 import type { Project } from "@/types/project";
 import type { Reservation } from "@/types/reservation";
 
 const HELLOASSO_URL = "https://www.helloasso.com/associations/repousse";
+const STEP_COUNT = 4;
+
+const nameSchema = z.object({
+  first_name: z.string().trim().min(1, "Indiquez votre prénom"),
+  last_name: z.string().trim().min(1, "Indiquez votre nom"),
+});
 
 const dayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -92,22 +106,26 @@ export default function EspacePage() {
   const loading = projects === null || openEvents === null;
 
   const ownProjects = (projects ?? []).filter((project) => !project.archived_at && project.owner_id === user.id);
+  // The client's order: who you are, then membership, project and booking.
+  const profileDone = Boolean(user.first_name?.trim() && user.last_name?.trim());
   const adhered = user.adhesion_active;
   const hasProject = ownProjects.length > 0;
   const reserved = visits.length > 0;
-  const doneCount = [adhered, hasProject, reserved].filter(Boolean).length;
+  const doneCount = [profileDone, adhered, hasProject, reserved].filter(Boolean).length;
   const nextVisit = visits.find((visit) => visit.reservation.status === "confirmed");
   const hostFamily = user.profiles.find((profile) => profile.profile_type === "host_family");
+  const canAskHostFamily = !hostFamily || hostFamily.status === "rejected";
   const reservableEvent = openEvents && openEvents.length === 1 ? openEvents[0] : null;
   let waitingFor: string | null = null;
-  if (!adhered || !hasProject) waitingFor = "Possible dès que les étapes 1 et 2 sont faites.";
+  // Booking only waits for membership and a project (the name is asked, not required).
+  if (!adhered || !hasProject) waitingFor = "Possible dès que l'adhésion et le projet sont faits (étapes 2 et 3).";
   else if (openEvents?.length === 0)
     waitingFor = "Aucune distribution n'est ouverte pour l'instant. Les prochaines dates apparaîtront ici.";
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <h1 className="font-semibold text-3xl">Bonjour {user.first_name}</h1>
+        <h1 className="font-semibold text-3xl">{user.first_name ? `Bonjour ${user.first_name}` : "Bonjour"}</h1>
         <p className="mt-1 text-muted-foreground">Voici où vous en êtes, et ce qu'il reste à faire.</p>
       </div>
 
@@ -119,13 +137,15 @@ export default function EspacePage() {
             Pour récupérer des arbres
           </h2>
           <p className={cn("text-muted-foreground", loading && "invisible")}>
-            {doneCount === 3 ? "Tout est fait" : `${doneCount} étape${doneCount > 1 ? "s" : ""} sur 3`}
+            {doneCount === STEP_COUNT
+              ? "Tout est fait"
+              : `${doneCount} étape${doneCount > 1 ? "s" : ""} sur ${STEP_COUNT}`}
           </p>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
           <div
             className="h-full rounded-full bg-primary transition-all"
-            style={{ width: `${(doneCount / 3) * 100}%` }}
+            style={{ width: `${(doneCount / STEP_COUNT) * 100}%` }}
           />
         </div>
         {!adhered && (
@@ -141,6 +161,18 @@ export default function EspacePage() {
           <ol className="space-y-3">
             <Step
               number={1}
+              done={profileDone}
+              title="Compléter votre profil"
+              doneText={`Vous êtes inscrit·e au nom de ${user.first_name} ${user.last_name}.`}
+            >
+              <p className="text-muted-foreground">
+                Votre prénom et votre nom, pour que l'équipe sache qui vient chercher les arbres.
+              </p>
+              <NameStepForm firstName={user.first_name ?? ""} lastName={user.last_name ?? ""} />
+            </Step>
+
+            <Step
+              number={2}
               done={adhered}
               title="Adhérer à Repousse"
               doneText={`Adhésion ${user.membership_year ?? new Date().getFullYear()} reçue. Merci !`}
@@ -159,7 +191,7 @@ export default function EspacePage() {
             </Step>
 
             <Step
-              number={2}
+              number={3}
               done={hasProject}
               title="Décrire votre projet de plantation"
               doneText={
@@ -180,7 +212,7 @@ export default function EspacePage() {
             </Step>
 
             <Step
-              number={3}
+              number={4}
               done={reserved}
               title="Réserver vos arbres à une distribution"
               doneText="Réservation faite."
@@ -236,10 +268,23 @@ export default function EspacePage() {
         </section>
       )}
 
-      <nav aria-label="Raccourcis" className="grid gap-3 sm:grid-cols-3">
+      <nav aria-label="Raccourcis" className="grid gap-3 sm:grid-cols-2">
         <RoleLink href="/membres/me" icon={<UserRound aria-hidden="true" />} title="Mon profil" />
         <RoleLink href="/membres/me/settings" icon={<Settings aria-hidden="true" />} title="Paramètres" />
-        <RoleLink href="/academie/guide" icon={<BookOpen aria-hidden="true" />} title="Le guide" />
+        {canAskHostFamily && (
+          <RoleLink
+            href="/famille-accueil"
+            icon={<HousePlus aria-hidden="true" />}
+            title="Devenir famille d'accueil"
+            text="Garder de jeunes plants chez vous."
+          />
+        )}
+        <RoleLink
+          href="/academie/guide"
+          icon={<BookOpen aria-hidden="true" />}
+          title="Pour vous aider"
+          text="Le guide pas à pas."
+        />
       </nav>
     </div>
   );
@@ -277,6 +322,86 @@ function Step({
         {done ? <p className="text-muted-foreground">{doneText}</p> : children}
       </div>
     </li>
+  );
+}
+
+/** Step 1 inline: two fields beat sending Mireille to a settings page and back. */
+function NameStepForm({ firstName, lastName }: { firstName: string; lastName: string }) {
+  const form = useForm({
+    defaultValues: { first_name: firstName, last_name: lastName },
+    validators: { onChange: nameSchema },
+    onSubmit: async ({ value }) => {
+      try {
+        const updated = await updateCurrentUser({
+          first_name: value.first_name.trim(),
+          last_name: value.last_name.trim(),
+        });
+        useCurrentUserStore.getState().setUser(updated);
+        toast.success("Merci, c'est enregistré.");
+      } catch {
+        toast.error("Échec de l'enregistrement. Réessayez.");
+      }
+    },
+  });
+
+  return (
+    <form
+      className="mt-3 space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <FieldGroup className="grid gap-4 sm:grid-cols-2">
+        <form.Field name="first_name">
+          {(field) => {
+            const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={isInvalid}>
+                <FieldLabel htmlFor="etape-prenom">Prénom</FieldLabel>
+                <Input
+                  id="etape-prenom"
+                  name={field.name}
+                  autoComplete="given-name"
+                  value={field.state.value}
+                  aria-invalid={isInvalid}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+        <form.Field name="last_name">
+          {(field) => {
+            const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={isInvalid}>
+                <FieldLabel htmlFor="etape-nom">Nom</FieldLabel>
+                <Input
+                  id="etape-nom"
+                  name={field.name}
+                  autoComplete="family-name"
+                  value={field.state.value}
+                  aria-invalid={isInvalid}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+      </FieldGroup>
+      <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+        {([canSubmit, isSubmitting]) => (
+          <Button type="submit" size="lg" disabled={!canSubmit || isSubmitting}>
+            {isSubmitting ? "Enregistrement…" : "Enregistrer"}
+          </Button>
+        )}
+      </form.Subscribe>
+    </form>
   );
 }
 

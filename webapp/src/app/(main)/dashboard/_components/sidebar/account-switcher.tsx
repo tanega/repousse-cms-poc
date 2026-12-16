@@ -64,7 +64,7 @@ export function AccountSwitcher() {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/membres/me/settings?tab=notifications">
+            <Link href="/membres/me/settings#notifications">
               <Bell />
               Notifications
             </Link>
