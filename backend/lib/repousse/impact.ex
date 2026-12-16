@@ -38,6 +38,7 @@ defmodule Repousse.Impact do
       co2_lifetime_tonnes: carbon.lifetime_tonnes,
       communes_unplaced: unplaced,
       cities: cities(),
+      by_beneficiary_type: by_beneficiary_type(),
       note:
         "CO₂ Citizing, survie supposée de 100 %. Petits fruitiers et fruitiers sur 30 ans, arbustes sur 20 ans, arbres sur 100 ans. Les dons historiques sont placés au centre de la commune."
     }
@@ -119,6 +120,18 @@ defmodule Repousse.Impact do
     Repo.update_all(query, set: [lat: lat, lng: lng, updated_at: now])
   end
 
+  # Trees from the spreadsheet per kind of beneficiary, largest first.
+  def by_beneficiary_type do
+    Repo.all(
+      from t in GivenTree,
+        where: not is_nil(t.beneficiary_type),
+        group_by: t.beneficiary_type,
+        select: %{type: t.beneficiary_type, quantity: sum(t.quantity)},
+        order_by: [desc: sum(t.quantity)]
+    )
+    |> Enum.map(&Map.update!(&1, :quantity, fn qty -> to_int(qty) end))
+  end
+
   def cities do
     Repo.all(
       from t in GivenTree,
@@ -193,6 +206,16 @@ defmodule Repousse.Impact do
   def create_hedge(attrs) do
     %Hedge{} |> Hedge.changeset(attrs) |> Repo.insert() |> preload_taxon()
   end
+
+  def get_hedge(id), do: Repo.get(Hedge, id)
+
+  # Survival changes after a hard summer, and duplicates happen: the team
+  # corrects or removes a hedge instead of adding a new line.
+  def update_hedge(%Hedge{} = hedge, attrs) do
+    hedge |> Hedge.changeset(attrs) |> Repo.update() |> preload_taxon()
+  end
+
+  def delete_hedge(%Hedge{} = hedge), do: Repo.delete(hedge)
 
   def list_plantings(project_id) do
     from(p in ProjectPlanting, where: p.project_id == ^project_id, order_by: [desc: p.inserted_at])

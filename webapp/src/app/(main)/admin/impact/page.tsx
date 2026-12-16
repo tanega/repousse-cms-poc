@@ -11,7 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createGift, createHedge, fetchImpact, importGiftSheet, syncHelloAsso, type Gift, type Hedge, type ImpactSummary } from "@/lib/api/impact";
 import { fetchPublicTaxa } from "@/lib/api/taxa";
+import { MANAGEMENT_TYPE_LABELS, type ManagementType } from "@/types/project";
 import type { Taxon } from "@/types/taxon";
+
+import { HedgeRow } from "./_components/hedge-row";
 
 export default function ImpactPage() {
   const [summary, setSummary] = useState<ImpactSummary | null>(null);
@@ -118,6 +121,11 @@ export default function ImpactPage() {
             {summary?.sheet_tracked ?? 0}.
           </p>
           <Label htmlFor="sheet">Importer le tableur (CSV)</Label>
+          <p className="text-muted-foreground text-sm">
+            Colonne « Typologie de bénéficiaire » : les mêmes catégories que les projets de plantation (
+            {Object.values(MANAGEMENT_TYPE_LABELS).join(", ")}). Sans cette colonne, la colonne « Bénéficiaire » sert
+            d'indice.
+          </p>
           <Input
             id="sheet"
             type="file"
@@ -133,6 +141,19 @@ export default function ImpactPage() {
                 .catch((err) => toast.error(err instanceof Error ? err.message : "Échec de l'import."));
             }}
           />
+          {(summary?.by_beneficiary_type ?? []).length > 0 && (
+            <div className="text-sm">
+              <p className="font-medium">Par typologie de bénéficiaire</p>
+              <ul className="max-w-md divide-y">
+                {summary?.by_beneficiary_type?.map((row) => (
+                  <li key={row.type} className="flex justify-between gap-4 py-1.5">
+                    <span>{MANAGEMENT_TYPE_LABELS[row.type as ManagementType] ?? "Autre"}</span>
+                    <span className="font-medium tabular-nums">{row.quantity}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="space-y-1 text-sm">
             {(summary?.cities ?? []).map((city) => (
               <p key={`${city.city}-${city.postal_code}`}>
@@ -235,17 +256,18 @@ export default function ImpactPage() {
           <CardTitle className="text-base">Haies plantées</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {hedges.map((hedge) => (
-            <p key={hedge.id} className="text-sm">
-              {hedge.name}
-              {hedge.length_m ? ` — linéaire créé ${hedge.length_m} m` : ""}
-              {hedge.reinforced_length_m ? ` — renforcé ${hedge.reinforced_length_m} m` : ""}
-              {hedge.tree_count ? ` — ${hedge.tree_count} arbres` : ""}
-              {hedge.commune ? ` — ${hedge.commune}` : ""}
-              {hedge.planted_on ? ` — ${hedge.planted_on.slice(0, 4)}` : ""}
-              {hedge.survival_rate != null ? ` — reprise ${hedge.survival_rate} %` : ""}
-            </p>
-          ))}
+          {hedges.length > 0 && (
+            <ul className="divide-y border-y">
+              {hedges.map((hedge) => (
+                <HedgeRow
+                  key={hedge.id}
+                  hedge={hedge}
+                  // Totals and the average survival change too: reload them.
+                  onChanged={() => load()}
+                />
+              ))}
+            </ul>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="hedge-name">Nom</Label>

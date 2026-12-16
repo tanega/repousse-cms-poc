@@ -86,6 +86,8 @@ defmodule RepousseWeb.Router do
       get "/impact", ImpactController, :show
       post "/impact/gifts", ImpactController, :create_gift
       post "/impact/hedges", ImpactController, :create_hedge
+      put "/impact/hedges/:id", ImpactController, :update_hedge
+      delete "/impact/hedges/:id", ImpactController, :delete_hedge
       post "/impact/sheet", ImpactController, :import_sheet
       post "/helloasso/sync", HelloassoController, :sync
       get "/academy", AcademyController, :index

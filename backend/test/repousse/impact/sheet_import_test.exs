@@ -24,6 +24,37 @@ defmodule Repousse.Impact.SheetImportTest do
     assert Enum.any?(trees, &(&1.species == "Chêne" and &1.tracked == true and &1.campaign_year == 2027))
   end
 
+  test "the beneficiary typology uses the planting projects' categories" do
+    csv = """
+    Année,Bénéficiaire,Typologie de bénéficiaire,Nombre,Especes,Typologie
+    2025,Ferme des Noues,Une exploitation agricole,40,Charme,Arbres
+    2025,Copro Les Lilas,Un jardin de copropriété,10,Pommier,Fruitiers
+    2025,Mme Martin,Particulier,3,Noisetier,
+    2025,Le Labo,,5,Saule,
+    2025,Collectif X,Autres,2,Saule,
+    """
+
+    assert {:ok, %{imported: 5}} = SheetImport.import_csv(csv)
+
+    types = Repo.all(GivenTree) |> Map.new(&{&1.quantity, &1.beneficiary_type})
+    assert types[40] == "farmer"
+    assert types[10] == "condominium"
+    assert types[3] == "individual"
+    # No typology: the beneficiary name is the only hint, and it says nothing.
+    assert types[5] == "other"
+    assert types[2] == "other"
+    # A bare "Typologie" column is still the plant typology.
+    assert Repo.get_by!(GivenTree, quantity: 10).plant_category == "fruitiers"
+  end
+
+  test "older sheets fall back on the Bénéficiaire column" do
+    csv = "Année,Bénéficiaire,Nombre,Especes\n2024,Particulier,6,Chêne\n2024,École Simone Veil,30,Érable\n"
+    assert {:ok, _} = SheetImport.import_csv(csv)
+
+    assert Repo.get_by!(GivenTree, quantity: 6).beneficiary_type == "individual"
+    assert Repo.get_by!(GivenTree, quantity: 30).beneficiary_type == "school"
+  end
+
   test "a second import replaces the previous sheet" do
     first = "Année,Nombre,Especes,Ville de plantation\n2025,2,Saule,Nantes\n"
     second = "Année,Nombre,Especes,Ville de plantation\n2025,5,Frêne,Rezé\n"

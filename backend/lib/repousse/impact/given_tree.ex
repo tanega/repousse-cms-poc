@@ -13,6 +13,8 @@ defmodule Repousse.Impact.GivenTree do
     field :campaign_year, :integer
     field :tracked, :boolean, default: false
     field :beneficiary_kind, :string
+    # One of the planting projects' management types, or "other".
+    field :beneficiary_type, :string
     field :city, :string
     field :postal_code, :string
     field :person_name, :string
@@ -32,6 +34,7 @@ defmodule Repousse.Impact.GivenTree do
       :campaign_year,
       :tracked,
       :beneficiary_kind,
+      :beneficiary_type,
       :city,
       :postal_code,
       :person_name,
