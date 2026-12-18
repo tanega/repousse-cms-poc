@@ -25,12 +25,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { requestProfile } from "@/lib/api/me";
 import {
   archiveProject,
   createProject,
-  createTreeReport,
   fetchProjectPlantings,
   fetchProjects,
   fetchTreeReports,
@@ -39,33 +37,9 @@ import {
   updateProject,
 } from "@/lib/api/projects";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
+import { TreeNews } from "./_components/tree-news";
 import type { Project } from "@/types/project";
 
-const STATUS_LABELS: Record<TreeReport["status"], string> = {
-  thriving: "Ils vont bien",
-  struggling: "Ils ont du mal",
-  dead: "Ils sont morts",
-};
-
-const DEATH_REASONS = [
-  "Sangliers et attaques de la faune",
-  "Maladie",
-  "Trop d’arrosage",
-  "Manque d’arrosage",
-  "Mauvais choix du type de sol",
-  "Mauvais choix par rapport à l’exposition",
-  "Canicule",
-  "Tempête",
-  "Gel",
-  "Vandalisme",
-  "Racinaire abimé",
-  "Finalement on a dû l’enlever",
-  "Finalement je n’ai pas eu le temps de le planter",
-  "N’a pas supporté la mise en jauge",
-  "Il a été mal planté",
-  "Aucune idée",
-  "Autre",
-];
 
 const PLACE_KINDS = [
   ["farmer", "Une exploitation agricole"],
@@ -297,28 +271,11 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
   const [removing, setRemoving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const [reports, setReports] = useState<TreeReport[]>([]);
-  const [note, setNote] = useState("");
-  const [reason, setReason] = useState(DEATH_REASONS[0]);
 
   useEffect(() => {
     fetchProjectPlantings(project.id).then(setPlantings).catch(() => setPlantings(null));
     fetchTreeReports(project.id).then(setReports).catch(() => setReports([]));
   }, [project.id]);
-
-  async function report(status: TreeReport["status"]) {
-    try {
-      const created = await createTreeReport(project.id, {
-        status,
-        note: note.trim() || undefined,
-        reason: status === "dead" ? reason : undefined,
-      });
-      setReports((current) => [created, ...current]);
-      setNote("");
-      toast.success("Merci, c'est enregistré.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Échec de l'envoi.");
-    }
-  }
 
   async function remove() {
     setRemoving(true);
@@ -420,29 +377,11 @@ function ProjectCard({ project, isOwner, onChanged, onRemoved }: ProjectCardProp
             </p>
           ))}
         </div>
-        <div className="space-y-2">
-          <p className="font-medium text-sm">Comment vont vos arbres ?</p>
-          <Textarea value={note} rows={2} placeholder="Quelques mots, si vous voulez" onChange={(event) => setNote(event.target.value)} />
-          <Select value={reason} onValueChange={setReason}>
-            <SelectTrigger aria-label="Pourquoi cet arbre est mort"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {DEATH_REASONS.map((item) => (
-                <SelectItem key={item} value={item}>{item}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(STATUS_LABELS) as TreeReport["status"][]).map((status) => (
-              <Button key={status} variant="outline" size="sm" onClick={() => report(status)}>
-                {STATUS_LABELS[status]}
-              </Button>
-            ))}
-          </div>
-          {reports[0] && (
-            <p className="text-muted-foreground text-xs">Dernière nouvelle : {STATUS_LABELS[reports[0].status]}</p>
-          )}
-          <SurvivalRates reports={reports} />
-        </div>
+        <TreeNews
+          projectId={project.id}
+          reports={reports}
+          onReported={(created) => setReports((current) => [created, ...current])}
+        />
       </CardContent>
     </Card>
   );
@@ -574,28 +513,3 @@ function ProjectEditForm({
   );
 }
 
-function SurvivalRates({ reports }: { reports: TreeReport[] }) {
-  const byYear = new Map<number, TreeReport[]>();
-  for (const report of reports) {
-    const year = new Date(report.inserted_at).getFullYear();
-    if (Number.isNaN(year)) continue;
-    const list = byYear.get(year) ?? [];
-    list.push(report);
-    byYear.set(year, list);
-  }
-  const years = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
-  if (years.length === 0) return null;
-
-  return (
-    <div className="space-y-1 text-sm">
-      {years.map(([year, list]) => {
-        const share = (status: TreeReport["status"]) => Math.round((100 * list.filter((item) => item.status === status).length) / list.length);
-        return (
-          <p key={year}>
-            {year} : ils vont bien {share("thriving")} % · ils vont mal {share("struggling")} % · ils sont morts {share("dead")} %
-          </p>
-        );
-      })}
-    </div>
-  );
-}
