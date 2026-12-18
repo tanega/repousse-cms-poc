@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { updateCurrentUser } from "@/lib/api/me";
+import { checkMyMembership, updateCurrentUser } from "@/lib/api/me";
 import { fetchPublicEvents, fetchPublicSlots } from "@/lib/api/distributions";
 import { fetchProjects } from "@/lib/api/projects";
 import { fetchMyReservation } from "@/lib/api/reservations";
@@ -181,13 +181,16 @@ export default function EspacePage() {
                 Sur HelloAsso, avec la même adresse e-mail que sur Baobab ({user.email}). Pour les particuliers, le
                 montant est libre. Cette étape se cochera dès que l'association aura reçu votre adhésion.
               </p>
-              <Button asChild size="lg" className="mt-3">
-                <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
-                  Adhérer sur HelloAsso
-                  <ExternalLink aria-hidden="true" />
-                  <span className="sr-only">(nouvel onglet)</span>
-                </a>
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button asChild size="lg">
+                  <a href={HELLOASSO_URL} target="_blank" rel="noreferrer">
+                    Adhérer sur HelloAsso
+                    <ExternalLink aria-hidden="true" />
+                    <span className="sr-only">(nouvel onglet)</span>
+                  </a>
+                </Button>
+                <MembershipCheck email={user.email} />
+              </div>
             </Step>
 
             <Step
@@ -336,6 +339,50 @@ function Step({
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * Members who paid before creating their account, or a moment ago, used to
+ * wait for the next sync. They can ask Baobab to look on HelloAsso now, and
+ * are told which address it looked for when nothing turns up.
+ */
+function MembershipCheck({ email }: { email: string }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function check() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { user, error } = await checkMyMembership();
+      useCurrentUserStore.getState().setUser(user);
+      if (user.adhesion_active) {
+        toast.success("Adhésion trouvée. Merci !");
+      } else {
+        setMessage(
+          error ??
+            `Pas d'adhésion ${new Date().getFullYear()} trouvée sur HelloAsso pour ${email}. Si vous venez de payer, réessayez dans quelques minutes. Si vous avez adhéré avec une autre adresse e-mail, écrivez à l'association en la donnant.`,
+        );
+      }
+    } catch {
+      setMessage("La vérification n'a pas abouti. Réessayez dans un moment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button type="button" size="lg" variant="outline" disabled={busy} onClick={check}>
+        {busy ? "Vérification…" : "J'ai déjà adhéré : vérifier"}
+      </Button>
+      {message && (
+        <p role="status" className="w-full text-sm">
+          {message}
+        </p>
+      )}
+    </>
   );
 }
 

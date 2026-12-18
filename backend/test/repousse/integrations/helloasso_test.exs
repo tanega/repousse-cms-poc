@@ -102,7 +102,41 @@ defmodule Repousse.Integrations.HelloassoTest do
     assert updated.membership_year == nil
   end
 
-  test "retries the payment list without page size when HelloAsso returns 400" do
+  test "an adhesion form made as a plain payment form counts by its address" do
+    year = Date.utc_today().year
+    user = insert(:user, email: "adherente@example.com", membership_year: nil, adhesion_active: false)
+
+    stub_payments([
+      put_in(payment("adherente@example.com", year, "PaymentForm"), ["order", "formSlug"], "adhesion-#{year}-famille"),
+      put_in(payment("adherente@example.com", year, "PaymentForm"), ["order", "formSlug"], "tote-bag")
+    ])
+
+    assert {:ok, %{updated: 1}} = Helloasso.sync_current_year()
+    assert Repo.get!(User, user.id).adhesion_active
+  end
+
+  test "a check right after a sync does not read HelloAsso again" do
+    parent = self()
+
+    Req.Test.stub(@stub, fn conn ->
+      case conn.request_path do
+        "/oauth2/token" ->
+          Req.Test.json(conn, %{"access_token" => "tok", "expires_in" => 1800})
+
+        "/v5/organizations/repousse/payments" ->
+          send(parent, :payments_read)
+          Req.Test.json(conn, %{"data" => [], "pagination" => %{}})
+      end
+    end)
+
+    assert {:ok, %{updated: 0}} = Helloasso.sync_unless_recent()
+    assert_received :payments_read
+    assert {:ok, :recent} = Helloasso.sync_unless_recent()
+    refute_received :payments_read
+  end
+
+  test "retries the payment list with fewer filters when HelloAsso returns 400" do
+    year = Date.utc_today().year
     parent = self()
 
     Req.Test.stub(@stub, fn conn ->
@@ -127,7 +161,10 @@ defmodule Repousse.Integrations.HelloassoTest do
     end)
 
     assert {:ok, %{updated: 0, payments: 0}} = Helloasso.sync_current_year()
-    assert_received {:query, %{"pageSize" => "20"}}
+    assert_received {:query, %{"pageSize" => "20", "from" => from}}
+    assert from == "#{year}-01-01T00:00:00"
+    assert_received {:query, %{"pageSize" => "20"} = second}
+    refute Map.has_key?(second, "from")
     assert_received {:query, params}
     refute Map.has_key?(params, "pageSize")
   end

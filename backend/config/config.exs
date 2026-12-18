@@ -18,7 +18,10 @@ config :repousse, :hanko,
 
 config :repousse, Oban,
   repo: Repousse.Repo,
-  plugins: [Oban.Plugins.Pruner],
+  plugins: [
+    Oban.Plugins.Pruner,
+    {Oban.Plugins.Cron, crontab: [{"0 */6 * * *", Repousse.Integrations.Workers.HelloassoSyncWorker}]}
+  ],
   queues: [default: 10, helloasso: 2, email: 5]
 
 # NOTE: cors_plug reads its config flat off the `:cors_plug` app env
