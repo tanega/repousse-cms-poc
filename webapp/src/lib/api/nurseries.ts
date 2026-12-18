@@ -68,8 +68,12 @@ export async function removeNurseryPlant(nurseryId: string, plantId: string): Pr
   return data;
 }
 
-export async function depositNurseryPlant(nurseryId: string, plantId: string): Promise<void> {
-  await authedFetch(`/api/v1/me/nurseries/${nurseryId}/plants/${plantId}/deposit`, { method: "POST" });
+/** Leaves `quantity` plants of the line at la clé des champs (all of them when absent). */
+export async function depositNurseryPlant(nurseryId: string, plantId: string, quantity?: number): Promise<void> {
+  await authedFetch(`/api/v1/me/nurseries/${nurseryId}/plants/${plantId}/deposit`, {
+    method: "POST",
+    body: JSON.stringify(quantity ? { quantity } : {}),
+  });
 }
 
 export interface CleDesChampsDeposit {

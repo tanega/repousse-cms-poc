@@ -6,9 +6,10 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { searchAdoptants } from "@/lib/api/nurseries";
-import { plantDisplayName, type Nursery } from "@/types/nursery";
+import { type Nursery, type NurseryPlant, plantDisplayName } from "@/types/nursery";
 import type { Taxon } from "@/types/taxon";
 
 export function NurseryPlants({
@@ -23,7 +24,7 @@ export function NurseryPlants({
   taxa: Taxon[];
   onAdd: (taxonId: string, quantity: number) => Promise<void>;
   onRemove: (plantId: string) => Promise<void>;
-  onDeposit: (plantId: string) => Promise<void>;
+  onDeposit: (plantId: string, quantity: number) => Promise<void>;
   onGive?: (plantId: string, projectId: string, quantity: number) => Promise<void>;
 }) {
   const [taxonId, setTaxonId] = useState("");
@@ -52,13 +53,15 @@ export function NurseryPlants({
     }
   }
 
-  async function run(action: () => Promise<void>, success: string) {
+  async function run(action: () => Promise<void>, success: string): Promise<boolean> {
     setBusy(true);
     try {
       await action();
       toast.success(success);
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "L'action a échoué.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -68,42 +71,22 @@ export function NurseryPlants({
     <div className="space-y-3">
       {plants.length === 0 && <p className="text-muted-foreground text-sm">Aucun arbre pour l'instant.</p>}
       <ul className="space-y-2">
-        {plants.map((plant) => {
-          const name = plantDisplayName(plant, taxa);
-          const pending = plant.taxon_id === null;
-          return (
-            <li key={plant.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
-              <span className="min-w-0 flex-1 text-sm">
-                <span className="font-medium">{name}</span>
-                <span className="ml-2 tabular-nums text-muted-foreground">{plant.quantity}</span>
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy || pending || plant.quantity < 1}
-                onClick={() => run(() => onDeposit(plant.id), "Déposé à la Clé des Champs.")}
-              >
-                Déposé à la Clé des Champs
-              </Button>
-              {nursery && onGive && !pending && (
-                <DirectGift
-                  quantity={plant.quantity}
-                  disabled={busy}
-                  onGive={(projectId, qty) => run(() => onGive(plant.id, projectId, qty), "Don enregistré sur le projet.")}
-                />
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => run(() => onRemove(plant.id), "Arbre retiré.")}
-              >
-                Retirer
-              </Button>
-            </li>
-          );
-        })}
+        {plants.map((plant) => (
+          <PlantRow
+            key={plant.id}
+            plant={plant}
+            name={plantDisplayName(plant, taxa)}
+            busy={busy}
+            canGive={Boolean(nursery && onGive)}
+            onDeposit={(count) =>
+              run(() => onDeposit(plant.id, count), `${count} déposé${count > 1 ? "s" : ""} à la Clé des Champs.`)
+            }
+            onGive={(projectId, count) =>
+              run(() => onGive?.(plant.id, projectId, count) ?? Promise.resolve(), "Don enregistré sur le projet.")
+            }
+            onRemove={() => run(() => onRemove(plant.id), "Arbre retiré.")}
+          />
+        ))}
       </ul>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
@@ -136,16 +119,129 @@ export function NurseryPlants({
   );
 }
 
+/**
+ * One species in the nursery. Leaving plants at la clé des champs or giving
+ * them straight to a project asks how many: a family with 10 arbutus may
+ * give 1 and keep 9.
+ */
+function PlantRow({
+  plant,
+  name,
+  busy,
+  canGive,
+  onDeposit,
+  onGive,
+  onRemove,
+}: {
+  plant: NurseryPlant;
+  name: string;
+  busy: boolean;
+  canGive: boolean;
+  onDeposit: (count: number) => Promise<boolean>;
+  onGive: (projectId: string, count: number) => Promise<boolean>;
+  onRemove: () => Promise<boolean>;
+}) {
+  const [mode, setMode] = useState<"deposit" | "gift" | null>(null);
+  const [count, setCount] = useState("");
+  const pending = plant.taxon_id === null;
+  const qty = Number(count);
+  const validQty = Number.isInteger(qty) && qty >= 1 && qty <= plant.quantity;
+  const countId = `combien-${plant.id}`;
+
+  function open(next: "deposit" | "gift") {
+    setCount(String(plant.quantity));
+    setMode(next);
+    requestAnimationFrame(() => document.getElementById(countId)?.focus());
+  }
+
+  async function done(result: Promise<boolean>) {
+    if (await result) setMode(null);
+  }
+
+  return (
+    <li className="space-y-2 rounded-lg border p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="font-medium">{name}</span>
+          <span className="ml-2 text-muted-foreground tabular-nums">{plant.quantity}</span>
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          aria-expanded={mode === "deposit"}
+          disabled={busy || pending || plant.quantity < 1}
+          onClick={() => (mode === "deposit" ? setMode(null) : open("deposit"))}
+        >
+          Déposé à la Clé des Champs
+        </Button>
+        {canGive && !pending && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={mode === "gift"}
+            disabled={busy || plant.quantity < 1}
+            onClick={() => (mode === "gift" ? setMode(null) : open("gift"))}
+          >
+            Donné en direct
+          </Button>
+        )}
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRemove}>
+          Retirer
+        </Button>
+      </div>
+
+      {mode && (
+        <div className="space-y-2 rounded-md bg-muted/40 p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor={countId}>
+              {mode === "deposit" ? "Combien en déposez-vous ?" : "Combien en donnez-vous ?"}
+            </Label>
+            <Input
+              id={countId}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={plant.quantity}
+              className="w-20"
+              value={count}
+              aria-invalid={!validQty}
+              onChange={(event) => setCount(event.target.value)}
+            />
+            <span className="text-muted-foreground text-sm">sur {plant.quantity}</span>
+          </div>
+          {!validQty && <p className="text-destructive text-sm">Entre 1 et {plant.quantity}.</p>}
+          {mode === "deposit" ? (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={busy || !validQty} onClick={() => done(onDeposit(qty))}>
+                Confirmer le dépôt
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setMode(null)}>
+                Annuler
+              </Button>
+            </div>
+          ) : (
+            <DirectGift
+              disabled={busy || !validQty}
+              onGive={(projectId) => done(onGive(projectId, qty))}
+              onCancel={() => setMode(null)}
+            />
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function DirectGift({
-  quantity,
   disabled,
   onGive,
+  onCancel,
 }: {
-  quantity: number;
   disabled: boolean;
-  onGive: (projectId: string, quantity: number) => Promise<void>;
+  onGive: (projectId: string) => void;
+  onCancel: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<{ id: string; name: string; owner: string }[]>([]);
 
@@ -162,22 +258,23 @@ function DirectGift({
     );
   }
 
-  if (!open) {
-    return (
-      <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
-        Donné en direct
-      </Button>
-    );
-  }
-
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
-      <Input aria-label="Chercher un adoptant" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom de l'adoptant" />
+      <Input
+        aria-label="Chercher un adoptant"
+        className="min-w-40 flex-1"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Nom de l'adoptant"
+      />
       <Button type="button" size="sm" variant="outline" onClick={lookup}>
         Chercher
       </Button>
+      <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+        Annuler
+      </Button>
       {projects.map((project) => (
-        <Button key={project.id} type="button" size="sm" disabled={disabled} onClick={() => onGive(project.id, quantity)}>
+        <Button key={project.id} type="button" size="sm" disabled={disabled} onClick={() => onGive(project.id)}>
           {project.owner} — {project.name}
         </Button>
       ))}

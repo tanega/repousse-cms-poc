@@ -180,7 +180,7 @@ defmodule Repousse.CleDesChamps do
     end
   end
 
-  def deposit_plant(%User{} = user, %Nursery{} = nursery, plant_id) do
+  def deposit_plant(%User{} = user, %Nursery{} = nursery, plant_id, quantity \\ nil) do
     nursery = Repo.preload(nursery, :plants)
     plant = Enum.find(nursery.plants, &(&1.id == plant_id))
 
@@ -194,15 +194,20 @@ defmodule Repousse.CleDesChamps do
       is_nil(plant.taxon_id) or plant.quantity < 1 ->
         {:error, :plant_not_depositable}
 
+      not (is_nil(quantity) or (is_integer(quantity) and quantity in 1..plant.quantity)) ->
+        {:error, :invalid_handover}
+
       true ->
+        count = quantity || plant.quantity
+
         Multi.new()
         |> Multi.insert(:deposit, Deposit.changeset(%Deposit{}, %{
-          quantity: plant.quantity,
+          quantity: count,
           user_id: nursery.user_id,
           nursery_id: nursery.id,
           taxon_id: plant.taxon_id
         }))
-        |> Multi.delete(:plant, plant)
+        |> Multi.run(:plant, fn _repo, _ -> adjust_plant(plant, count) end)
         |> Repo.transaction()
         |> case do
           {:ok, %{deposit: deposit}} -> {:ok, Repo.preload(deposit, :taxon)}

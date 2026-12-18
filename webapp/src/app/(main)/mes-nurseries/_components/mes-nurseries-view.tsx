@@ -196,8 +196,8 @@ export function MesNurseriesView() {
                     await removeNurseryPlant(nursery.id, plantId);
                     await refresh();
                   }}
-                  onDeposit={async (plantId) => {
-                    await depositNurseryPlant(nursery.id, plantId);
+                  onDeposit={async (plantId, quantity) => {
+                    await depositNurseryPlant(nursery.id, plantId, quantity);
                     await refresh();
                   }}
                   onGive={async (plantId, projectId, quantity) => {

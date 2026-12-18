@@ -29,6 +29,20 @@ defmodule Repousse.CleDesChampsTest do
     assert available.id == deposit.id
   end
 
+  test "a host family may leave part of a line" do
+    user = host()
+    taxon = insert(:taxon)
+    nursery = insert(:nursery, user: user)
+    plant = insert(:nursery_plant, nursery: nursery, taxon: taxon, quantity: 10)
+
+    assert {:ok, deposit} = CleDesChamps.deposit_plant(user, nursery, plant.id, 1)
+    assert deposit.quantity == 1
+    assert [%{quantity: 9}] = Nurseries.get_nursery!(nursery.id).plants
+
+    assert {:error, :invalid_handover} = CleDesChamps.deposit_plant(user, nursery, plant.id, 10)
+    assert {:error, :invalid_handover} = CleDesChamps.deposit_plant(user, nursery, plant.id, 0)
+  end
+
   test "a pending species cannot be deposited" do
     user = host()
     nursery = insert(:nursery, user: user)
