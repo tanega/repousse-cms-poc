@@ -24,6 +24,27 @@ defmodule Repousse.Impact.SheetImportTest do
     assert Enum.any?(trees, &(&1.species == "Chêne" and &1.tracked == true and &1.campaign_year == 2027))
   end
 
+  test "reads a French Excel file: semicolons and Windows-1252" do
+    csv = "Ann\xE9e;B\xE9n\xE9ficiaire;Nombre;Especes;Ville de plantation\r\n2025;\xC9cole Jules Verne;30;Ch\xEAne;Rez\xE9\r\n"
+
+    assert {:ok, %{imported: 1}} = SheetImport.import_csv(csv)
+
+    assert [tree] = Repo.all(GivenTree)
+    assert tree.quantity == 30
+    assert tree.species == "Chêne"
+    assert tree.city == "Rezé"
+    assert tree.beneficiary_type == "school"
+  end
+
+  test "a file without a usable row keeps the previous import" do
+    assert {:ok, %{imported: 1}} = SheetImport.import_csv("Année,Nombre,Especes\n2025,4,Saule\n")
+
+    assert {:error, :missing_quantity_column} = SheetImport.import_csv("Année,Quantité\n2025,4\n")
+    assert {:error, :no_trees} = SheetImport.import_csv("Année,Nombre,Especes\n2025,,Saule\n")
+
+    assert [%GivenTree{quantity: 4, species: "Saule"}] = Repo.all(GivenTree)
+  end
+
   test "the beneficiary typology uses the planting projects' categories" do
     csv = """
     Année,Bénéficiaire,Typologie de bénéficiaire,Nombre,Especes,Typologie

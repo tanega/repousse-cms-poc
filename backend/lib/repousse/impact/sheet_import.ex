@@ -5,6 +5,11 @@ defmodule Repousse.Impact.SheetImport do
   Rows whose campaign ends before 2027 are stored without follow-up.
   From 2027 on, they are marked as followed. Phone numbers and email
   addresses from the sheet are not kept.
+
+  The file may come from Google Sheets (commas, UTF-8) or from Excel in
+  French (semicolons, Windows-1252). An import replaces the previous one,
+  so a file without a "Nombre" column or without any tree is refused
+  before anything is deleted.
   """
 
   alias Repousse.Impact.GivenTree
@@ -21,16 +26,27 @@ defmodule Repousse.Impact.SheetImport do
         index = Map.new(Enum.with_index(header), fn {name, i} -> {normalize_header(name), i} end)
         trees = Enum.flat_map(rows, &row_to_attrs(&1, index))
 
-        Repo.transaction(fn ->
-          Repo.delete_all(GivenTree)
-
-          Enum.each(trees, fn attrs ->
-            %GivenTree{} |> GivenTree.changeset(attrs) |> Repo.insert!()
-          end)
-
-          %{imported: length(trees)}
-        end)
+        cond do
+          not Map.has_key?(index, "nombre") -> {:error, :missing_quantity_column}
+          trees == [] -> {:error, :no_trees}
+          true -> replace_all(trees)
+        end
     end
+  end
+
+  defp replace_all(trees) do
+    Repo.transaction(fn ->
+      Repo.delete_all(GivenTree)
+
+      Enum.each(trees, fn attrs ->
+        case %GivenTree{} |> GivenTree.changeset(attrs) |> Repo.insert() do
+          {:ok, _} -> :ok
+          {:error, _changeset} -> Repo.rollback(:invalid_row)
+        end
+      end)
+
+      %{imported: length(trees)}
+    end)
   end
 
   def campaign_year(value) when is_binary(value) do
@@ -58,17 +74,17 @@ defmodule Repousse.Impact.SheetImport do
       [
         %{
           quantity: quantity,
-          species: species || typology,
+          species: short(species || typology),
           plant_category: category_string(typology) || category_string(species),
-          campaign: present(cell(row, index, "annee")),
+          campaign: short(present(cell(row, index, "annee"))),
           campaign_year: year,
           tracked: tracked?(year),
-          beneficiary_kind: beneficiary,
+          beneficiary_kind: short(beneficiary),
           # The dedicated column wins; older sheets only have "Bénéficiaire".
           beneficiary_type: beneficiary_type(present(cell(row, index, "typologie de beneficiaire")) || beneficiary),
-          city: present(cell(row, index, "ville de plantation")),
-          postal_code: present(cell(row, index, "cp lieu de plantation")),
-          person_name: present(cell(row, index, "nom/ prenom"))
+          city: short(present(cell(row, index, "ville de plantation"))),
+          postal_code: short(present(cell(row, index, "cp lieu de plantation"))),
+          person_name: short(present(cell(row, index, "nom/ prenom")))
         }
       ]
     end
@@ -87,6 +103,10 @@ defmodule Repousse.Impact.SheetImport do
       _ -> 0
     end
   end
+
+  # Text columns hold 255 characters: a long note in a cell must not fail the import.
+  defp short(nil), do: nil
+  defp short(text), do: String.slice(text, 0, 255)
 
   defp present(value) do
     trimmed = value |> to_string() |> String.trim()
@@ -145,38 +165,65 @@ defmodule Repousse.Impact.SheetImport do
   end
 
   def parse(binary) do
-    binary
-    |> String.replace_prefix("\uFEFF", "")
-    |> String.split(~r/\r\n|\n|\r/, trim: false)
-    |> Enum.reject(&(String.trim(&1) == ""))
-    |> Enum.map(&split_row/1)
+    lines =
+      binary
+      |> to_utf8()
+      |> String.replace_prefix("\uFEFF", "")
+      |> String.split(~r/\r\n|\n|\r/, trim: false)
+      |> Enum.reject(&(String.trim(&1) == ""))
+
+    separator = separator(List.first(lines) || "")
+    Enum.map(lines, &split_row(String.to_charlist(&1), [], [], false, separator))
   end
 
-  defp split_row(line) do
-    split_row(String.to_charlist(line), [], [], false)
+  # Excel in French writes "Nombre;Espèces;…": the header line tells.
+  defp separator(header) do
+    chars = String.to_charlist(header)
+    counts = for char <- [?;, ?\t, ?,], do: {char, Enum.count(chars, &(&1 == char))}
+
+    case Enum.max_by(counts, &elem(&1, 1)) do
+      {char, count} when count > 0 -> char
+      _ -> ?,
+    end
   end
 
-  defp split_row([], field, row, _quoted) do
+  # Excel in French saves CSV in Windows-1252: é is one byte, not UTF-8.
+  @cp1252 %{
+    0x80 => "€", 0x82 => "‚", 0x83 => "ƒ", 0x84 => "„", 0x85 => "…", 0x86 => "†", 0x87 => "‡",
+    0x88 => "ˆ", 0x89 => "‰", 0x8A => "Š", 0x8B => "‹", 0x8C => "Œ", 0x8E => "Ž", 0x91 => "‘",
+    0x92 => "’", 0x93 => "“", 0x94 => "”", 0x95 => "•", 0x96 => "–", 0x97 => "—", 0x98 => "˜",
+    0x99 => "™", 0x9A => "š", 0x9B => "›", 0x9C => "œ", 0x9E => "ž", 0x9F => "Ÿ"
+  }
+
+  defp to_utf8(binary) do
+    if String.valid?(binary) do
+      binary
+    else
+      for <<byte <- binary>>, into: "", do: Map.get(@cp1252, byte) || <<byte::utf8>>
+    end
+  end
+
+  defp split_row([], field, row, _quoted, _sep) do
     Enum.reverse([to_string(Enum.reverse(field)) | row])
   end
 
-  defp split_row([?" | rest], field, row, false) do
-    split_row(rest, field, row, true)
+  defp split_row([?" | rest], field, row, false, sep) do
+    split_row(rest, field, row, true, sep)
   end
 
-  defp split_row([?", ?" | rest], field, row, true) do
-    split_row(rest, [?" | field], row, true)
+  defp split_row([?", ?" | rest], field, row, true, sep) do
+    split_row(rest, [?" | field], row, true, sep)
   end
 
-  defp split_row([?" | rest], field, row, true) do
-    split_row(rest, field, row, false)
+  defp split_row([?" | rest], field, row, true, sep) do
+    split_row(rest, field, row, false, sep)
   end
 
-  defp split_row([?, | rest], field, row, false) do
-    split_row(rest, [], [to_string(Enum.reverse(field)) | row], false)
+  defp split_row([char | rest], field, row, false, sep) when char == sep do
+    split_row(rest, [], [to_string(Enum.reverse(field)) | row], false, sep)
   end
 
-  defp split_row([char | rest], field, row, quoted) do
-    split_row(rest, [char | field], row, quoted)
+  defp split_row([char | rest], field, row, quoted, sep) do
+    split_row(rest, [char | field], row, quoted, sep)
   end
 end
