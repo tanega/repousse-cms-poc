@@ -79,7 +79,10 @@ export function NurseryPlants({
             busy={busy}
             canGive={Boolean(nursery && onGive)}
             onDeposit={(count) =>
-              run(() => onDeposit(plant.id, count), `${count} déposé${count > 1 ? "s" : ""} à la Clé des Champs.`)
+              run(
+                () => onDeposit(plant.id, count),
+                `${count} ${count > 1 ? "arbres déposés" : "arbre déposé"} à la Clé des Champs.`,
+              )
             }
             onGive={(projectId, count) =>
               run(() => onGive?.(plant.id, projectId, count) ?? Promise.resolve(), "Don enregistré sur le projet.")
@@ -161,7 +164,8 @@ function PlantRow({
   return (
     <li className="space-y-2 rounded-lg border p-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 text-sm">
+        {/* On a phone the name takes its own line: next to three buttons it was cut off. */}
+        <span className="w-full text-sm sm:w-auto sm:min-w-0 sm:flex-1">
           <span className="font-medium">{name}</span>
           <span className="ml-2 text-muted-foreground tabular-nums">{plant.quantity}</span>
         </span>
@@ -243,41 +247,68 @@ function DirectGift({
   onCancel: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [projects, setProjects] = useState<{ id: string; name: string; owner: string }[]>([]);
+  const [searching, setSearching] = useState(false);
+  // null until a search ran: an empty list then means nobody matched.
+  const [projects, setProjects] = useState<{ id: string; name: string; owner: string }[] | null>(null);
 
   async function lookup() {
-    const people = await searchAdoptants(query);
-    setProjects(
-      people.flatMap((person) =>
-        person.projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-          owner: [person.first_name, person.last_name].filter(Boolean).join(" ") || "Adoptant",
-        })),
-      ),
-    );
+    if (!query.trim()) return;
+    setSearching(true);
+    try {
+      const people = await searchAdoptants(query.trim());
+      setProjects(
+        people.flatMap((person) =>
+          person.projects.map((project) => ({
+            id: project.id,
+            name: project.name,
+            owner: [person.first_name, person.last_name].filter(Boolean).join(" ") || "Adoptant",
+          })),
+        ),
+      );
+    } catch {
+      toast.error("La recherche n'a pas abouti. Réessayez dans un moment.");
+    } finally {
+      setSearching(false);
+    }
   }
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
-      <Input
-        aria-label="Chercher un adoptant"
-        className="min-w-40 flex-1"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Nom de l'adoptant"
-      />
-      <Button type="button" size="sm" variant="outline" onClick={lookup}>
-        Chercher
-      </Button>
-      <Button type="button" size="sm" variant="outline" onClick={onCancel}>
-        Annuler
-      </Button>
-      {projects.map((project) => (
-        <Button key={project.id} type="button" size="sm" disabled={disabled} onClick={() => onGive(project.id)}>
-          {project.owner} — {project.name}
+    <div className="w-full space-y-2">
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void lookup();
+        }}
+      >
+        <Input
+          aria-label="Chercher un adoptant"
+          className="min-w-40 flex-1"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Nom de l'adoptant"
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={searching}>
+          {searching ? "Recherche…" : "Chercher"}
         </Button>
-      ))}
+        <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+          Annuler
+        </Button>
+      </form>
+      {projects?.length === 0 && (
+        <p role="status" className="text-muted-foreground text-sm">
+          Aucun projet trouvé pour ce nom. Essayez avec le nom de famille seul.
+        </p>
+      )}
+      {projects && projects.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {projects.map((project) => (
+            <Button key={project.id} type="button" size="sm" disabled={disabled} onClick={() => onGive(project.id)}>
+              {project.owner} — {project.name}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

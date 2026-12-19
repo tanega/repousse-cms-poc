@@ -62,7 +62,8 @@ export function TreeNews({
 }) {
   const [rate, setRate] = useState("");
   const [note, setNote] = useState("");
-  const [reason, setReason] = useState(DEATH_REASONS[0]);
+  // No default: a preselected reason would be sent by members who never chose it.
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const value = rate.trim() === "" ? null : Number(rate);
   const valid = value !== null && Number.isInteger(value) && value >= 0 && value <= 100;
@@ -78,11 +79,12 @@ export function TreeNews({
       const created = await createTreeReport(projectId, {
         survival_rate: value,
         note: note.trim() || undefined,
-        reason: value < 100 ? reason : undefined,
+        reason: value < 100 && reason ? reason : undefined,
       });
       onReported(created);
       setRate("");
       setNote("");
+      setReason("");
       toast.success("Merci, c'est enregistré.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Échec de l'envoi.");
@@ -124,10 +126,10 @@ export function TreeNews({
       </div>
       {valid && value !== null && value < 100 && (
         <div className="space-y-1">
-          <Label htmlFor={`raison-${projectId}`}>Pourquoi certains n'ont pas repris ?</Label>
+          <Label htmlFor={`raison-${projectId}`}>Pourquoi certains n'ont pas repris ? (facultatif)</Label>
           <Select value={reason} onValueChange={setReason}>
             <SelectTrigger id={`raison-${projectId}`}>
-              <SelectValue />
+              <SelectValue placeholder="Choisir une raison" />
             </SelectTrigger>
             <SelectContent>
               {DEATH_REASONS.map((item) => (

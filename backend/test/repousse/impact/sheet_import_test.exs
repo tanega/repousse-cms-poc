@@ -25,11 +25,16 @@ defmodule Repousse.Impact.SheetImportTest do
   end
 
   test "reads a French Excel file: semicolons and Windows-1252" do
-    csv = "Ann\xE9e;B\xE9n\xE9ficiaire;Nombre;Especes;Ville de plantation\r\n2025;\xC9cole Jules Verne;30;Ch\xEAne;Rez\xE9\r\n"
+    csv =
+      "Ann\xE9e;B\xE9n\xE9ficiaire;Nombre;Especes;Ville de plantation\r\n" <>
+        "2025;\xC9cole Jules Verne;30;Ch\xEAne;Rez\xE9\r\n" <>
+        "2025;Ferme des Noues;1\xA0200;Aub\xE9pine;Vertou\r\n"
 
-    assert {:ok, %{imported: 1}} = SheetImport.import_csv(csv)
+    assert {:ok, %{imported: 2}} = SheetImport.import_csv(csv)
 
-    assert [tree] = Repo.all(GivenTree)
+    assert [farm, tree] = Repo.all(from t in GivenTree, order_by: [desc: t.quantity])
+    # A thousands separator does not cut "1 200" down to 1.
+    assert farm.quantity == 1200
     assert tree.quantity == 30
     assert tree.species == "Chêne"
     assert tree.city == "Rezé"

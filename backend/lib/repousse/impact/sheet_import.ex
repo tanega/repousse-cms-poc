@@ -97,8 +97,11 @@ defmodule Repousse.Impact.SheetImport do
     end
   end
 
+  # "1 200": Excel in French writes thousands with a (non-breaking) space.
   defp parse_quantity(value) do
-    case Integer.parse(String.trim(to_string(value))) do
+    digits = value |> to_string() |> String.replace(~r/[\s\x{00A0}\x{202F}]/u, "")
+
+    case Integer.parse(digits) do
       {number, _} when number > 0 -> number
       _ -> 0
     end

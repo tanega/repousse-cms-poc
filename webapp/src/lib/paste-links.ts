@@ -27,7 +27,9 @@ export function pastedLinksAsText(html: string): string | null {
       const href = node.getAttribute("href") ?? "";
       const label = (node.textContent ?? "").replace(/\s+/g, " ").trim();
       if (/^https?:\/\//i.test(href)) {
-        out.push(!label || label === href ? href : `[${label.replace(/[[\]]/g, "")}](${href})`);
+        // "wiki/Chêne_(arbre)": a raw ")" would end the link early.
+        const safe = href.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20");
+        out.push(!label || label === href ? safe : `[${label.replace(/[[\]]/g, "")}](${safe})`);
         return;
       }
     }
@@ -41,6 +43,8 @@ export function pastedLinksAsText(html: string): string | null {
   return out
     .join("")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/^- {2,}/gm, "- ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
