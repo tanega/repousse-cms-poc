@@ -86,7 +86,10 @@ export interface ProjectPlanting {
 
 export interface TreeReport {
   id: string;
-  status: "thriving" | "struggling" | "dead";
+  /** Older reports: one of three answers. Newer ones give survival_rate. */
+  status: "thriving" | "struggling" | "dead" | null;
+  /** Share of the trees that took, 0 to 100. */
+  survival_rate: number | null;
   note: string | null;
   reason: string | null;
   project_id: string;
@@ -109,7 +112,7 @@ export async function fetchTreeReports(projectId: string): Promise<TreeReport[]>
 
 export async function createTreeReport(
   projectId: string,
-  attrs: { status: TreeReport["status"]; note?: string; reason?: string },
+  attrs: { survival_rate: number; note?: string; reason?: string },
 ): Promise<TreeReport> {
   const res = await authedFetch(`/api/v1/projects/${projectId}/tree_reports`, {
     method: "POST",

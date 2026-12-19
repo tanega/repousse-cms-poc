@@ -34,6 +34,7 @@ defmodule RepousseWeb.Router do
     put "/me/profiles", AccountsController, :update_profiles
     put "/me/profiles/:profile_type", AccountsController, :update_profile_details
     post "/me/profiles/:profile_type/request", AccountsController, :request_profile
+    post "/me/membership/check", AccountsController, :check_membership
 
     # In-app notification centre
     get "/me/notifications", NotificationController, :index

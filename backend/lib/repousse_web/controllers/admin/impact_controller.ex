@@ -78,8 +78,16 @@ defmodule RepousseWeb.Admin.ImpactController do
   def import_sheet(conn, %{"file" => %Plug.Upload{path: path}}) do
     case path |> File.read!() |> Impact.import_sheet() do
       {:ok, result} -> json(conn, %{data: result})
-      {:error, :empty_sheet} -> conn |> put_status(:unprocessable_entity) |> json(%{error: "Le fichier est vide."})
-      {:error, reason} -> conn |> put_status(:unprocessable_entity) |> json(%{error: inspect(reason)})
+      {:error, reason} -> conn |> put_status(:unprocessable_entity) |> json(%{error: import_error(reason)})
     end
   end
+
+  # Nothing was replaced in any of these cases: the previous import stays.
+  defp import_error(:empty_sheet), do: "Le fichier est vide."
+
+  defp import_error(:missing_quantity_column),
+    do: "Colonne « Nombre » introuvable sur la première ligne du fichier. Rien n'a été remplacé."
+
+  defp import_error(:no_trees), do: "Aucune ligne avec un nombre d'arbres. Rien n'a été remplacé."
+  defp import_error(_), do: "Une ligne du fichier n'a pas pu être lue. Rien n'a été remplacé."
 end

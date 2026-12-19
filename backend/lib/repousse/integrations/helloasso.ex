@@ -21,7 +21,7 @@ defmodule Repousse.Integrations.Helloasso do
     year = Date.utc_today().year
 
     with {:ok, token} <- access_token(),
-         {:ok, payments} <- fetch_payments(token, settings().org_slug) do
+         {:ok, payments} <- fetch_payments(token, settings().org_slug, year) do
       payers =
         payments
         |> Enum.filter(&(membership?(&1) and paid_this_year?(&1, year)))
@@ -102,10 +102,35 @@ defmodule Repousse.Integrations.Helloasso do
 
   def paid_this_year?(_, _), do: false
 
-  # Only the membership form counts: a donation or an event ticket paid to
-  # Repousse is not an adhesion.
+  # Only adhesion forms count: a donation or an event ticket paid to
+  # Repousse is not an adhesion. The association runs several adhesion forms
+  # in a year, and one may have been made as a plain payment form: its
+  # address ("adhesion-2026-…") gives it away.
   defp membership?(%{"order" => %{"formType" => "Membership"}}), do: true
+
+  defp membership?(%{"order" => %{"formSlug" => slug}}) when is_binary(slug),
+    do: String.contains?(String.downcase(slug), ["adhesion", "adherer", "adherent"])
+
   defp membership?(_), do: false
+
+  @doc """
+  Runs a sync unless one ended moments ago: a member who clicks "check" twice,
+  or several members at once, cost HelloAsso one read.
+  """
+  def sync_unless_recent(seconds \\ 30) do
+    now = System.system_time(:second)
+
+    case cache_get()[:synced_at] do
+      at when is_integer(at) and now - at < seconds ->
+        {:ok, :recent}
+
+      _ ->
+        with {:ok, _} = ok <- sync_current_year() do
+          Agent.update(__MODULE__.Cache, &Map.put(&1, :synced_at, System.system_time(:second)))
+          ok
+        end
+    end
+  end
 
   # Gmail delivers "lenny.demu", "lennydemu" and "lennydemu+asso" to the same
   # inbox, and members don't always type their address the same way on
@@ -154,11 +179,19 @@ defmodule Repousse.Integrations.Helloasso do
     )
   end
 
-  defp fetch_payments(token, slug) do
+  # This year's payments only: the walk stops after 100 pages, and years of
+  # donations must not push recent adhesions out of it.
+  defp fetch_payments(token, slug, year) do
     result =
-      case pages(token, slug, pageSize: 20) do
-        {:error, {:http, 400, _}} -> pages(token, slug, [])
-        other -> other
+      case pages(token, slug, pageSize: 20, from: "#{year}-01-01T00:00:00") do
+        {:error, {:http, 400, _}} ->
+          case pages(token, slug, pageSize: 20) do
+            {:error, {:http, 400, _}} -> pages(token, slug, [])
+            other -> other
+          end
+
+        other ->
+          other
       end
 
     case result do

@@ -124,6 +124,9 @@ defmodule RepousseWeb.NurseryController do
       nursery_id: [in: :path, type: :string, description: "Nursery ID"],
       id: [in: :path, type: :string, description: "Plant ID"]
     ],
+    request_body:
+      {"How many plants of the line (all when absent)", "application/json",
+       %OpenApiSpex.Schema{type: :object, properties: %{quantity: %OpenApiSpex.Schema{type: :integer}}}},
     responses: [ok: API.object("Deposit")]
 
   operation :direct_gift,
@@ -151,10 +154,12 @@ defmodule RepousseWeb.NurseryController do
     end
   end
 
-  def deposit(conn, %{"nursery_id" => nursery_id, "id" => plant_id}) do
+  # Without a quantity the whole row goes, as before.
+  def deposit(conn, %{"nursery_id" => nursery_id, "id" => plant_id} = params) do
     with {:ok, nursery} <- fetch(nursery_id),
          :ok <- Bodyguard.permit(Policy, :manage_nursery, conn.assigns.current_user, %{nursery: nursery}),
-         {:ok, deposit} <- CleDesChamps.deposit_plant(conn.assigns.current_user, nursery, plant_id) do
+         {:ok, deposit} <-
+           CleDesChamps.deposit_plant(conn.assigns.current_user, nursery, plant_id, params["quantity"]) do
       json(conn, %{data: CleDesChamps.present(deposit)})
     end
   end

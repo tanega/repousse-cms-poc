@@ -190,6 +190,7 @@ defmodule Repousse.Impact do
     %{
       id: report.id,
       status: report.status,
+      survival_rate: report.survival_rate,
       note: report.note,
       reason: report.reason,
       project_id: report.project_id,

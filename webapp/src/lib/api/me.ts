@@ -37,6 +37,13 @@ export async function fetchCurrentUser(): Promise<CurrentUser> {
   return data;
 }
 
+/** Looks for the member's adhesion on HelloAsso now; `error` says when HelloAsso could not be read. */
+export async function checkMyMembership(): Promise<{ user: CurrentUser; error: string | null }> {
+  const res = await authedFetch("/api/v1/me/membership/check", { method: "POST" });
+  const payload = await res.json();
+  return { user: payload.data, error: payload.error ?? null };
+}
+
 export async function updateCurrentUser(attrs: { first_name?: string; last_name?: string }): Promise<CurrentUser> {
   const res = await authedFetch("/api/v1/me", {
     method: "PUT",

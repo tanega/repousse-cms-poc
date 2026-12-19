@@ -18,6 +18,34 @@ defmodule RepousseWeb.AccountsController do
     json(conn, %{data: Accounts.preload_profiles(conn.assigns.current_user)})
   end
 
+  operation :check_membership,
+    summary: "Look for the current user's adhesion on HelloAsso now",
+    description:
+      "For a member who has just paid. Answers the user, as GET /me does, with an error message when HelloAsso could not be read.",
+    responses: [ok: API.object(User, "Current user")]
+
+  def check_membership(conn, _params) do
+    user = conn.assigns.current_user
+
+    error =
+      if user.adhesion_active do
+        nil
+      else
+        # The technical reason is logged by the sync, and shown to admins by
+        # their own sync button: the member only needs to know what to do.
+        case Repousse.Integrations.check_helloasso_now() do
+          {:ok, _} ->
+            nil
+
+          {:error, _reason} ->
+            "HelloAsso ne répond pas pour l'instant. Réessayez plus tard : Baobab vérifie aussi les adhésions plusieurs fois par jour."
+        end
+      end
+
+    user = Accounts.get_user!(user.id)
+    json(conn, %{data: Accounts.preload_profiles(user), error: error})
+  end
+
   operation :update_me,
     summary: "Update the current user",
     request_body: {"User attributes", "application/json", %OpenApiSpex.Schema{type: :object}},

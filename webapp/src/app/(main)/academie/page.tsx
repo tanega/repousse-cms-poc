@@ -2,7 +2,9 @@
 
 import { Fragment, useEffect, useState } from "react";
 
-import { FileText } from "lucide-react";
+import Link from "next/link";
+
+import { FileText, Pencil } from "lucide-react";
 
 import {
   ACADEMY_SLUGS,
@@ -12,6 +14,8 @@ import {
   fetchAcademyPage,
   formatFileSize,
 } from "@/lib/api/academy";
+import { hasMinRole } from "@/lib/auth/roles";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
 
 const FALLBACK_TITLES: Record<AcademySlug, string> = {
   guide: "Guide",
@@ -25,6 +29,8 @@ const FALLBACK_TITLES: Record<AcademySlug, string> = {
  */
 export default function HelpPage() {
   const [pages, setPages] = useState<Partial<Record<AcademySlug, AcademyPage | null>>>({});
+  const { user } = useCurrentUser();
+  const canEdit = user ? hasMinRole(user.role, "admin") : false;
 
   useEffect(() => {
     for (const slug of ACADEMY_SLUGS) {
@@ -63,13 +69,21 @@ export default function HelpPage() {
       </div>
 
       {ACADEMY_SLUGS.map((slug) => (
-        <HelpSection key={slug} slug={slug} page={pages[slug]} />
+        <HelpSection key={slug} slug={slug} page={pages[slug]} canEdit={canEdit} />
       ))}
     </div>
   );
 }
 
-function HelpSection({ slug, page }: { slug: AcademySlug; page: AcademyPage | null | undefined }) {
+function HelpSection({
+  slug,
+  page,
+  canEdit,
+}: {
+  slug: AcademySlug;
+  page: AcademyPage | null | undefined;
+  canEdit: boolean;
+}) {
   const paragraphs = (page?.body ?? "")
     .split(/\n\s*\n/)
     .map((part) => part.trim())
@@ -78,9 +92,22 @@ function HelpSection({ slug, page }: { slug: AcademySlug; page: AcademyPage | nu
 
   return (
     <section id={slug} aria-labelledby={`${slug}-titre`} className="scroll-mt-20 space-y-4 border-t pt-6">
-      <h2 id={`${slug}-titre`} className="font-semibold text-xl">
-        {page?.title || FALLBACK_TITLES[slug]}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={`${slug}-titre`} className="font-semibold text-xl">
+          {page?.title || FALLBACK_TITLES[slug]}
+        </h2>
+        {/* The text is written in Administration, Pages d'aide: the team looks for it here. */}
+        {canEdit && (
+          <Link
+            href={`/admin/academie#${slug}`}
+            className="inline-flex items-center gap-1.5 text-link text-sm underline underline-offset-4"
+          >
+            <Pencil aria-hidden="true" className="size-4" />
+            Modifier
+            <span className="sr-only"> {page?.title || FALLBACK_TITLES[slug]}</span>
+          </Link>
+        )}
+      </div>
       {page === undefined && <p className="text-muted-foreground text-sm">Chargement…</p>}
       {page !== undefined && paragraphs.length === 0 && attachments.length === 0 && (
         <p className="text-muted-foreground text-sm">Le contenu sera ajouté par l'association.</p>
@@ -126,11 +153,24 @@ function AttachmentLink({ attachment }: { attachment: AcademyAttachment }) {
   );
 }
 
+// The association writes links three ways: https://…, www.… and, for a link
+// on words (or one pasted from a document), [le guide](https://…).
+const LINK = /(\[[^\]\n]+\]\((?:https?:\/\/|www\.)[^\s)]+\)|(?:https?:\/\/|www\.)[^\s)<>]+)/g;
+const NAMED_LINK = /^\[([^\]\n]+)\]\(([^\s)]+)\)$/;
+
 /** The association pastes links in its texts: make them clickable. */
 function Linkified({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s)]+)/g);
-  return parts.map((part, index) => {
-    if (!/^https?:\/\//.test(part)) {
+  return text.split(LINK).map((part, index) => {
+    const named = NAMED_LINK.exec(part);
+    if (named) {
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
+        <TextLink key={index} href={named[2]}>
+          {named[1]}
+        </TextLink>
+      );
+    }
+    if (!/^(https?:\/\/|www\.)/.test(part)) {
       // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
       return <Fragment key={index}>{part}</Fragment>;
     }
@@ -139,17 +179,26 @@ function Linkified({ text }: { text: string }) {
     return (
       // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed string
       <Fragment key={index}>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          // The brand colour is a light yellow-green: too pale for text on white.
-          className="break-all text-link underline underline-offset-4"
-        >
+        <TextLink href={url} address>
           {url}
-        </a>
+        </TextLink>
         {part.slice(url.length)}
       </Fragment>
     );
   });
+}
+
+function TextLink({ href, address, children }: { href: string; address?: boolean; children: React.ReactNode }) {
+  return (
+    <a
+      href={href.startsWith("www.") ? `https://${href}` : href}
+      target="_blank"
+      rel="noopener noreferrer"
+      // The brand colour is a light yellow-green: too pale for text on white.
+      className={`${address ? "break-all" : "break-words"} text-link underline underline-offset-4`}
+    >
+      {children}
+      <span className="sr-only"> (nouvel onglet)</span>
+    </a>
+  );
 }
